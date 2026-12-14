@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="inspection_center_content">false</bool>
+    <dimen name="inspection_title_text">21sp</dimen>
+    <dimen name="inspection_preview_title_text">24sp</dimen>
+    <dimen name="inspection_question_text">14sp</dimen>
+    <dimen name="inspection_choice_text">13sp</dimen>
+    <dimen name="inspection_hint_text">12sp</dimen>
+    <dimen name="inspection_preview_text">14sp</dimen>
+    <dimen name="inspection_navigation_text">16sp</dimen>
+    <dimen name="inspection_navigation_min_height">48dp</dimen>
+    <dimen name="inspection_choice_min_height">32dp</dimen>
+    <dimen name="inspection_navigation_gap">0dp</dimen>
+    <dimen name="inspection_content_padding">4dp</dimen>
+
+    <style name="InspectionBottomButton">
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:maxLines">1</item>
+    </style>
+</resources>

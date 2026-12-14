@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.train_operate.mapper.CabinetMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.train_operate.entity.Cabinet">
+            <id property="cabinetId" column="cabinet_id" jdbcType="INTEGER"/>
+            <result property="fanCabinet" column="fan_cabinet" jdbcType="INTEGER"/>
+            <result property="nameplate" column="nameplate" jdbcType="INTEGER"/>
+            <result property="deviceConnection" column="device_connection" jdbcType="INTEGER"/>
+            <result property="cabinetDoorPanel" column="cabinet_door_panel" jdbcType="INTEGER"/>
+            <result property="cableFastening" column="cable_fastening" jdbcType="INTEGER"/>
+            <result property="groundingUnit" column="grounding_unit" jdbcType="INTEGER"/>
+            <result property="createTime" column="create_time" jdbcType="TIMESTAMP"/>
+            <result property="updateTime" column="update_time" jdbcType="TIMESTAMP"/>
+            <result property="previousTaskId" column="previous_task_id" jdbcType="INTEGER"/>
+            <result property="remark" column="remark" jdbcType="VARCHAR"/>
+            <result property="userId" column="user_id" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        cabinet_id,fan_cabinet,nameplate,
+        device_connection,cabinet_door_panel,cable_fastening,
+        grounding_unit,create_time,update_time,
+        previous_task_id,remark,user_id
+    </sql>
+
+    <select id="selectNormalCount" resultType="integer">
+        SELECT
+                (fan_cabinet = 1) +
+                (nameplate = 1) +
+                (device_connection = 1) +
+                (cabinet_door_panel = 1) +
+                (cable_fastening = 1) +
+                (grounding_unit = 1) AS cabinet_normal_num
+        FROM tb_cabinet
+        WHERE cabinet_id = #{cabinetId} AND is_delete = 0
+    </select>
+
+    <select id="selectNormalCountBatch" resultType="com.example.train_operate.dto.TaskIdNormalCountDTO">
+        SELECT
+            cabinet_id AS taskId,
+            (fan_cabinet = 1) +
+            (nameplate = 1) +
+            (device_connection = 1) +
+            (cabinet_door_panel = 1) +
+            (cable_fastening = 1) +
+            (grounding_unit = 1) AS normalCount
+        FROM tb_cabinet
+        WHERE is_delete = 0
+          AND cabinet_id IN
+        <foreach collection="cabinetIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectNormalTotalCount" resultType="integer">
+        SELECT SUM(cabinet_normal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (fan_cabinet = 1) +
+                         (nameplate = 1) +
+                         (device_connection = 1) +
+                         (cabinet_door_panel = 1) +
+                         (cable_fastening = 1) +
+                         (grounding_unit = 1) AS cabinet_normal_num
+                 FROM tb_cabinet
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+
+    <select id="selectAbnormalTotalCount" resultType="integer">
+        SELECT SUM(cabinet_abnormal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (fan_cabinet = 0) +
+                         (nameplate = 0) +
+                         (device_connection = 0) +
+                         (cabinet_door_panel = 0) +
+                         (cable_fastening = 0) +
+                         (grounding_unit = 0) AS cabinet_abnormal_num
+                 FROM tb_cabinet
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+
+</mapper>

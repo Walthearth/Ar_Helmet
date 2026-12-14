@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.train_operate.mapper.ExperimentMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.train_operate.entity.Experiment">
+            <id property="experimentId" column="experiment_id" jdbcType="INTEGER"/>
+            <result property="preparationStatus" column="preparation_status" jdbcType="VARCHAR"/>
+            <result property="counterLabel" column="counter_label" jdbcType="INTEGER"/>
+            <result property="automaticSwitching" column="automatic_switching" jdbcType="INTEGER"/>
+            <result property="equipmentDiagram" column="equipment_diagram" jdbcType="INTEGER"/>
+            <result property="deviceConnection" column="device_connection" jdbcType="INTEGER"/>
+            <result property="alarmWindow" column="alarm_window" jdbcType="INTEGER"/>
+            <result property="createTime" column="create_time" jdbcType="TIMESTAMP"/>
+            <result property="updateTime" column="update_time" jdbcType="TIMESTAMP"/>
+            <result property="previousTaskId" column="previous_task_id" jdbcType="INTEGER"/>
+            <result property="remark" column="remark" jdbcType="VARCHAR"/>
+            <result property="userId" column="user_id" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        experiment_id,preparation_status,counter_label,
+        automatic_switching,equipment_diagram,device_connection,
+        alarm_window,create_time,update_time,
+        previous_task_id,remark,user_id
+    </sql>
+
+    <select id="selectNormalCount" resultType="integer">
+        SELECT
+                (preparation_status = 1) +
+                (counter_label = 1) +
+                (automatic_switching = 1) +
+                (equipment_diagram = 1) +
+                (device_connection = 1) +
+                (alarm_window = 1) as experiment_normal_num
+        FROM tb_experiment
+        WHERE experiment_id = #{experimentId}  AND is_delete = 0
+    </select>
+
+    <select id="selectNormalCountBatch" resultType="com.example.train_operate.dto.TaskIdNormalCountDTO">
+        SELECT
+            experiment_id AS taskId,
+            (preparation_status = 1) +
+            (counter_label = 1) +
+            (automatic_switching = 1) +
+            (equipment_diagram = 1) +
+            (device_connection = 1) +
+            (alarm_window = 1) AS normalCount
+        FROM tb_experiment
+        WHERE is_delete = 0
+          AND experiment_id IN
+        <foreach collection="experimentIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectNormalTotalCount" resultType="integer">
+        SELECT SUM(experiment_normal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (preparation_status = 1) +
+                         (counter_label = 1) +
+                         (automatic_switching = 1) +
+                         (equipment_diagram = 1) +
+                         (device_connection = 1) +
+                         (alarm_window = 1) AS experiment_normal_num
+                 FROM tb_experiment
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+
+    <select id="selectAbnormalTotalCount" resultType="integer">
+        SELECT SUM(experiment_abnormal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (preparation_status = 1) +
+                         (counter_label = 1) +
+                         (automatic_switching = 1) +
+                         (equipment_diagram = 1) +
+                         (device_connection = 1) +
+                         (alarm_window = 1) AS experiment_abnormal_num
+                 FROM tb_experiment
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+
+    <select id="exportTaskExcel" parameterType="com.example.train_operate.dto.ExcelParamDTO" resultType="com.example.train_operate.dto.ExcelExportDTO">
+        SELECT
+        te.user_id, te.preparation_status, te.counter_label, te.automatic_switching, te.equipment_diagram, te.device_connection, te.alarm_window, te.update_time,
+        tn.switch_light, tn.indicator_light, tn.optical_port, tn.electrical_light, tn.wiring,
+        th.maintenance_software, th.fiber_communication_status, th.network_communication_status, th.security_communication_status, th.responder_communication_status,
+        tl.electric_plug, tl.voltage_value, tl.overheating_phenomenon, tl.electric_fan,
+        tc.fan_cabinet, tc.nameplate, tc.device_connection, tc.cabinet_door_panel, tc.cable_fastening, tc.grounding_unit
+        FROM tb_experiment te
+        INNER JOIN tb_network  tn ON te.previous_task_id = tn.network_id
+        INNER JOIN tb_host     th ON tn.previous_task_id = th.host_id
+        INNER JOIN tb_electric tl ON th.previous_task_id = tl.electric_id
+        INNER JOIN tb_cabinet  tc ON tl.previous_task_id = tc.cabinet_id
+        <where>
+            te.is_delete = 0
+            <if test="userId != null">
+                AND te.user_id = #{userId}
+            </if>
+            <if test="startTime != null">
+                AND te.update_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND te.update_time &lt;= #{endTime}
+            </if>
+        </where>
+    </select>
+
+
+
+
+
+
+
+
+
+
+
+</mapper>

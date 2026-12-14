@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 按下状态 -->
+    <item android:state_pressed="true">
+        <shape>
+            <gradient
+                android:type="linear"
+                android:angle="135"
+                android:startColor="#e67eeb"
+                android:endColor="#db3e51" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+    
+    <!-- 禁用状态 -->
+    <item android:state_enabled="false">
+        <shape>
+            <solid android:color="#BDBDBD" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+    
+    <!-- 正常状态 -->
+    <item>
+        <shape>
+            <gradient
+                android:type="linear"
+                android:angle="135"
+                android:startColor="#f093fb"
+                android:endColor="#f5576c" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</selector>
+

@@ -1,0 +1,10 @@
+server:
+  port: 8706
+
+  servlet:
+    context-path: /api
+
+spring:
+  profiles:
+    active: pro
+

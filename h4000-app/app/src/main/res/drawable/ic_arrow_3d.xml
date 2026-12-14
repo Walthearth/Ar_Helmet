@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="150dp"
+    android:height="150dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Shadow (更明显的阴影效果) -->
+    <group android:translateX="1.5" android:translateY="1.5">
+        <path
+            android:fillColor="#55000000"
+            android:pathData="M12,2 L22,12 H16 V22 H8 V12 H2 Z"/>
+    </group>
+
+    <!-- Main arrow body (更鲜艳的橙色，类似百度地图) -->
+    <path
+        android:fillColor="#FF6D00"
+        android:pathData="M12,2 L22,12 H16 V22 H8 V12 H2 Z"/>
+
+    <!-- Left side darker to fake 3D depth -->
+    <path
+        android:fillColor="#E65F00"
+        android:pathData="M12,2 L2,12 H8 V22 H10 V12 H12 Z"/>
+
+    <!-- Top highlight (更明显的高光) -->
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M12,3 L20,11 H16 L12,7 L8,11 H4 Z"/>
+    
+    <!-- 内部箭头指示线（增强方向感） -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:pathData="M12,6 L12,18 M8,10 L12,6 L16,10"/>
+
+</vector>
+
+

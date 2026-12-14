@@ -1,0 +1,50 @@
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/train_control_restored}
+    username: ${SPRING_DATASOURCE_USERNAME:train_app}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    type: com.alibaba.druid.pool.DruidDataSource
+  ai:
+    openai:
+      base-url: ${SPRING_AI_OPENAI_BASE_URL:https://api.deepseek.com}
+      api-key: ${SPRING_AI_OPENAI_API_KEY:}
+      chat:
+        options:
+          model: deepseek-r1
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          max-active: 10
+          max-idle: 10
+          min_idle: 1
+          time-between-eviction-runs: 10s
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+    async:
+      request-critical-servlet-context-listener: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    use-root-path: true
+    operations-sorter: method
+    tags-sorter: alpha
+aliyun:
+  oss:
+    file:
+      endpoint: ${ALIYUN_OSS_FILE_ENDPOINT:}
+      access-key-id: ${ALIYUN_OSS_FILE_ACCESS_KEY_ID:}
+      access-key-secret: ${ALIYUN_OSS_FILE_ACCESS_KEY_SECRET:}
+      bucket-name: ${ALIYUN_OSS_FILE_BUCKET_NAME:}

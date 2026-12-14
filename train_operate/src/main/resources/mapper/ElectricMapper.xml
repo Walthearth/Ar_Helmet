@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.train_operate.mapper.ElectricMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.train_operate.entity.Electric">
+            <id property="electricId" column="electric_id" jdbcType="INTEGER"/>
+            <result property="electricPlug" column="electric_plug" jdbcType="INTEGER"/>
+            <result property="voltageValue" column="voltage_value" jdbcType="INTEGER"/>
+            <result property="overheatingPhenomenon" column="overheating_phenomenon" jdbcType="INTEGER"/>
+            <result property="electricFan" column="electric_fan" jdbcType="INTEGER"/>
+            <result property="createTime" column="create_time" jdbcType="TIMESTAMP"/>
+            <result property="updateTime" column="update_time" jdbcType="TIMESTAMP"/>
+            <result property="previousTaskId" column="previous_task_id" jdbcType="INTEGER"/>
+            <result property="remark" column="remark" jdbcType="VARCHAR"/>
+            <result property="userId" column="user_id" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        electric_id,electric_plug,voltage_value,
+        overheating_phenomenon,electric_fan,create_time,
+        update_time,previous_task_id,remark,
+        user_id
+    </sql>
+
+    <select id="selectNormalCount" resultType="integer">
+        select
+                (electric_plug = 1) +
+                (voltage_value = 1) +
+                (overheating_phenomenon = 1) +
+                (electric_fan = 1) as electric_normal_num
+        FROM tb_electric
+        WHERE electric_id = #{electricId} AND is_delete = 0
+    </select>
+
+    <select id="selectNormalCountBatch" resultType="com.example.train_operate.dto.TaskIdNormalCountDTO">
+        SELECT
+            electric_id AS taskId,
+            (electric_plug = 1) +
+            (voltage_value = 1) +
+            (overheating_phenomenon = 1) +
+            (electric_fan = 1) AS normalCount
+        FROM tb_electric
+        WHERE is_delete = 0
+          AND electric_id IN
+        <foreach collection="electricIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectNormalTotalCount" resultType="integer">
+        SELECT SUM(electric_normal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (electric_plug = 1) +
+                         (voltage_value = 1) +
+                         (overheating_phenomenon = 1) +
+                         (electric_fan = 1) AS electric_normal_num
+                 FROM tb_electric
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+
+    <select id="selectAbnormalTotalCount" resultType="integer">
+        SELECT SUM(electric_abnormal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (electric_plug = 0) +
+                         (voltage_value = 0) +
+                         (overheating_phenomenon = 0) +
+                         (electric_fan = 0) AS electric_abnormal_num
+                 FROM tb_electric
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+</mapper>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.train_operate.mapper.HostMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.train_operate.entity.Host">
+            <id property="hostId" column="host_id" jdbcType="INTEGER"/>
+            <result property="hostLight" column="host_light" jdbcType="INTEGER"/>
+            <result property="maintenanceSoftware" column="maintenance_software" jdbcType="INTEGER"/>
+            <result property="fiberCommunicationStatus" column="fiber_communication_status" jdbcType="INTEGER"/>
+            <result property="networkCommunicationStatus" column="network_communication_status" jdbcType="INTEGER"/>
+            <result property="securityCommunicationStatus" column="security_communication_status" jdbcType="INTEGER"/>
+            <result property="responderCommunicationStatus" column="responder_communication_status" jdbcType="INTEGER"/>
+            <result property="createTime" column="create_time" jdbcType="TIMESTAMP"/>
+            <result property="updateTime" column="update_time" jdbcType="TIMESTAMP"/>
+            <result property="previousTaskId" column="previous_task_id" jdbcType="INTEGER"/>
+            <result property="remark" column="remark" jdbcType="VARCHAR"/>
+            <result property="userId" column="user_id" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        host_id,host_light,maintenance_software,fiber_communication_status,
+        network_communication_status,security_communication_status,responder_communication_status,
+        create_time,update_time,previous_task_id,
+        remark,user_id
+    </sql>
+
+    <select id="selectNormalCount" resultType="integer">
+        SELECT
+                (host_light = 1) +
+                (maintenance_software = 1) +
+                (fiber_communication_status = 1) +
+                (network_communication_status = 1) +
+                (security_communication_status = 1) +
+                (responder_communication_status = 1) AS host_normal_num
+        FROM tb_host
+        WHERE host_id = #{hostId} AND is_delete = 0
+    </select>
+
+    <select id="selectNormalCountBatch" resultType="com.example.train_operate.dto.TaskIdNormalCountDTO">
+        SELECT
+            host_id AS taskId,
+            (host_light = 1) +
+            (maintenance_software = 1) +
+            (fiber_communication_status = 1) +
+            (network_communication_status = 1) +
+            (security_communication_status = 1) +
+            (responder_communication_status = 1) AS normalCount
+        FROM tb_host
+        WHERE is_delete = 0
+          AND host_id IN
+        <foreach collection="hostIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectNormalTotalCount" resultType="integer">
+        SELECT SUM(host_normal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (host_light = 1) +
+                         (maintenance_software = 1) +
+                         (fiber_communication_status = 1) +
+                         (network_communication_status = 1) +
+                         (security_communication_status = 1) +
+                         (responder_communication_status = 1) AS host_normal_num
+                 FROM tb_host
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+
+    <select id="selectAbnormalTotalCount" resultType="integer">
+        SELECT SUM(host_abnormal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (host_light = 0) +
+                         (maintenance_software = 0) +
+                         (fiber_communication_status = 0) +
+                         (network_communication_status = 0) +
+                         (security_communication_status = 0) +
+                         (responder_communication_status = 0) AS host_abnormal_num
+                 FROM tb_host
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+</mapper>

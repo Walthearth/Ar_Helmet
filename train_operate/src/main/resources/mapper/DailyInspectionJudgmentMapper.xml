@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.train_operate.mapper.DailyInspectionJudgmentMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.train_operate.entity.Inspection">
+        <id property="id" column="id" jdbcType="INTEGER"/>
+        <result property="step" column="step" jdbcType="INTEGER"/>
+        <result property="stepName" column="step_name" jdbcType="VARCHAR"/>
+        <result property="content" column="content" jdbcType="VARCHAR"/>
+        <result property="arGuidance" column="ar_guidance" jdbcType="VARCHAR"/>
+        <result property="judgement" column="judgement" jdbcType="VARCHAR"/>
+        <result property="evidence" column="evidence" jdbcType="VARCHAR"/>
+        <result property="photoUrl" column="photo_url" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, step, content, ar_guidance, judgement, evidence,photo_url,step_name
+    </sql>
+
+    <select id="findByStep" parameterType="java.lang.Integer" resultType="com.example.train_operate.entity.Inspection">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM tb_daily_routine_inspection WHERE step = #{step}
+    </select>
+
+    <insert id="addByStep" parameterType="com.example.train_operate.entity.Inspection">
+        INSERT INTO tb_daily_routine_inspection (step, content, ar_guidance, judgement, evidence,photo_url,step_name)
+        VALUES (#{step}, #{content}, #{arGuidance}, #{judgement}, #{evidence},#{photoUrl},#{stepName})
+    </insert>
+
+    <delete id="deleteByStep" parameterType="java.lang.Integer">
+        DELETE FROM tb_daily_routine_inspection WHERE step = #{step}
+    </delete>
+
+    <update id="updateByStep" parameterType="com.example.train_operate.entity.Inspection">
+        UPDATE tb_daily_routine_inspection
+        <set>
+            <if test="content != null and content != ''">
+                content = #{content},
+            </if>
+            <if test="arGuidance != null and arGuidance != ''">
+                ar_guidance = #{arGuidance},
+            </if>
+            <if test="judgement != null and judgement != ''">
+                judgement = #{judgement},
+            </if>
+            <if test="evidence != null and evidence != ''">
+                evidence = #{evidence},
+            </if>
+                photo_url = #{photoUrl},
+            <if test="stepName != null and stepName != ''">
+                step_name = #{stepName},
+            </if>
+        </set>
+        WHERE step = #{step}
+    </update>
+
+    <select id="findAll" resultType="com.example.train_operate.entity.Inspection">
+        SELECT * FROM tb_daily_routine_inspection
+    </select>
+
+</mapper>

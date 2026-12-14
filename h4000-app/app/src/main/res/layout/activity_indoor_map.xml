@@ -1,0 +1,78 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#000000"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="12dp">
+
+        <ImageButton
+            android:id="@+id/backToMainButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_circle_button"
+            android:contentDescription="返回"
+            android:src="@drawable/ic_back"
+            app:tint="@android:color/white" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="室内疏散平面图"
+            android:textColor="@android:color/white"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:gravity="center" />
+    </LinearLayout>
+
+    <com.example.eyeandroidproject.ui.IndoorMapView
+        android:id="@+id/indoorMapView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#1AFFFFFF" />
+
+    <TextView
+        android:id="@+id/selectedDestinationText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="目的地：未选择"
+        android:textColor="@android:color/white"
+        android:textSize="18sp"
+        android:paddingTop="8dp"
+        android:paddingBottom="4dp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="96dp"
+        android:layout_marginBottom="8dp">
+
+        <LinearLayout
+            android:id="@+id/destinationListContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
+
+    <Button
+        android:id="@+id/startIndoorNavButton"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="开始室内导航"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:backgroundTint="#FF6D00"
+        android:textColor="@android:color/white" />
+
+</LinearLayout>
+
+

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape>
+            <solid android:color="#343A4C" />
+            <corners android:radius="8dp" />
+        </shape>
+    </item>
+    <item android:state_pressed="true" android:drawable="@drawable/call_action_button_active" />
+    <item android:state_activated="true" android:drawable="@drawable/call_action_button_active" />
+    <item android:state_focused="true">
+        <shape>
+            <solid android:color="#6D3ED0" />
+            <corners android:radius="8dp" />
+            <stroke android:width="3dp" android:color="#FFDB72" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="#654AA4" />
+            <corners android:radius="8dp" />
+        </shape>
+    </item>
+</selector>

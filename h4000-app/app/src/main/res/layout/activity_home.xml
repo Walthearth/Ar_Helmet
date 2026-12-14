@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    tools:context=".HomeActivity"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/tech_bg_dark"
+    android:padding="8dp">
+
+    <!-- 顶部工具栏 -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/topBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingVertical="6dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <!-- 用户信息 -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginStart="40dp"
+            android:layout_marginEnd="16dp"
+            android:gravity="center_vertical"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/logoutButton"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent">
+
+            <ImageView
+                android:id="@+id/userAvatar"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:src="@drawable/ic_user_avatar"
+                android:contentDescription="用户头像"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/circle_orange_border"/>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/userName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    tools:text="user1"/>
+
+                <TextView
+                    android:id="@+id/userPermission"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#FF9E40"
+                    android:textSize="16sp"
+                    tools:text="权限：普通用户"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 退出按钮 -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/logoutButton"
+            style="@style/CallActionButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="退出登录"
+            android:textSize="18sp"
+            android:drawableEnd="@drawable/ic_logout"
+            android:drawablePadding="8dp"
+            app:drawableTint="@color/call_action_button_text"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:layout_marginEnd="40dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"/>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- 主功能模块 -->
+    <GridLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginBottom="20dp"
+        android:columnCount="2"
+        android:rowCount="2"
+        android:alignmentMode="alignMargins"
+        android:columnOrderPreserved="false"
+        android:padding="16dp"
+        android:gravity="center"
+        app:layout_constraintTop_toBottomOf="@id/topBar"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <!-- 列控巡检模块 -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/ctcs_inspection"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_columnWeight="1"
+            android:layout_rowWeight="1"
+            android:layout_margin="10dp"
+            android:focusable="true"
+            android:clickable="true"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="8dp"
+            app:cardBackgroundColor="@xml/home_card_bg">
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@xml/card_orange_stroke">
+
+                <LinearLayout style="@style/HomeFeatureContent">
+
+                    <ImageView
+                        style="@style/HomeFeatureIcon"
+                        android:src="@drawable/ic_inspection"
+                        android:contentDescription="列控巡检"
+                        app:tint="#FF6D00" />
+
+                    <androidx.appcompat.widget.AppCompatTextView
+                        style="@style/HomeFeatureTitle"
+                        android:text="列控巡检"/>
+
+                    <androidx.appcompat.widget.AppCompatTextView
+                        style="@style/HomeFeatureDescription"
+                        android:text="设备检查与维护"/>
+                </LinearLayout>
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- 远程协作模块 -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/ctcs_nav"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_columnWeight="1"
+            android:layout_rowWeight="1"
+            android:layout_margin="10dp"
+            android:focusable="true"
+            android:clickable="true"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="8dp"
+            app:cardBackgroundColor="@xml/home_card_bg">
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@xml/card_orange_stroke">
+
+                <LinearLayout style="@style/HomeFeatureContent">
+
+                    <ImageView
+                        style="@style/HomeFeatureIcon"
+                        android:src="@drawable/ic_navigation"
+                        android:contentDescription="远程协作" />
+
+                    <androidx.appcompat.widget.AppCompatTextView
+                        style="@style/HomeFeatureTitle"
+                        android:text="远程协作"/>
+
+                    <androidx.appcompat.widget.AppCompatTextView
+                        style="@style/HomeFeatureDescription"
+                        android:text="专家远程指导"/>
+                </LinearLayout>
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- 巡检记录模块 -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/ctcs_records"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_columnWeight="1"
+            android:layout_rowWeight="1"
+            android:layout_margin="10dp"
+            android:focusable="true"
+            android:clickable="true"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="8dp"
+            app:cardBackgroundColor="@xml/home_card_bg">
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@xml/card_orange_stroke">
+
+                <LinearLayout style="@style/HomeFeatureContent">
+
+                    <ImageView
+                        style="@style/HomeFeatureIcon"
+                        android:src="@drawable/ic_records"
+                        android:contentDescription="巡检记录"
+                        app:tint="#FF6D00" />
+
+                    <androidx.appcompat.widget.AppCompatTextView
+                        style="@style/HomeFeatureTitle"
+                        android:text="巡检记录"/>
+
+                    <androidx.appcompat.widget.AppCompatTextView
+                        style="@style/HomeFeatureDescription"
+                        android:text="历史记录查询"/>
+                </LinearLayout>
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- 列控指导书模块 -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/ctcs_manual"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_columnWeight="1"
+            android:layout_rowWeight="1"
+            android:layout_margin="10dp"
+            android:focusable="true"
+            android:clickable="true"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="8dp"
+            app:cardBackgroundColor="@xml/home_card_bg">
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@xml/card_orange_stroke">
+
+                <LinearLayout style="@style/HomeFeatureContent">
+
+                    <ImageView
+                        style="@style/HomeFeatureIcon"
+                        android:src="@drawable/ic_manual"
+                        android:contentDescription="列控指导书"
+                        app:tint="#FF6D00" />
+
+                    <androidx.appcompat.widget.AppCompatTextView
+                        style="@style/HomeFeatureTitle"
+                        android:text="列控指导书"/>
+
+                    <androidx.appcompat.widget.AppCompatTextView
+                        style="@style/HomeFeatureDescription"
+                        android:text="操作规范与指南"/>
+                </LinearLayout>
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </androidx.cardview.widget.CardView>
+    </GridLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>
+
+
+
+

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 外发光层 -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#001A2E" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <!-- 主卡片层 -->
+    <item
+        android:left="1dp"
+        android:top="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#1E2338" />
+            <corners android:radius="15dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#00D4FF" />
+        </shape>
+    </item>
+</layer-list>
+

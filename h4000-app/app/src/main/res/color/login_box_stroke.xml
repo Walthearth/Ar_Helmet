@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 登录输入框描边颜色：聚焦时亮橙加粗，未聚焦时半透明橙保持可见（眼镜深色背景上 Material 默认暗描边几乎不可见） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="#FF6D00" />
+    <item android:color="#80FF6D00" />
+</selector>

@@ -1,0 +1,46 @@
+{
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
+  "compilerOptions": {
+    // 1. 移除 `composite` 和 `tsBuildInfoFile`，单文件配置不再需要它们
+    // "composite": true,
+    // "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+
+    // 2. 设置 `noEmit: true` 以解决 `allowImportingTsExtensions` 报错，这符合Vite项目类型检查的惯例
+    "noEmit": true,
+
+    // 3. 从原 node.json 中合并 Node.js 环境的必要配置
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": [],
+
+    // 4. 从原 tsconfig.json 中合并的路径、严格性等配置
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "outDir": "./dist",
+    "strict": false,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+
+    // 5. 覆盖继承来的可能冲突的配置，确保使用上述设置
+    // typeRoots 用于指定 @types/* 包的位置，项目内的类型声明文件通过 include 自动包含
+  },
+  "include": [
+    // 合并 app.json 和 node.json 的 include
+    "env.d.ts",
+    "src/**/*",
+    "src/**/*.vue",
+    "vite.config.*",
+    "vitest.config.*",
+    "cypress.config.*",
+    "nightwatch.conf.*",
+    "playwright.config.*"
+  ],
+  "exclude": [
+    // 合并两者的 exclude
+    "src/**/__tests__/*",
+    "node_modules"
+  ]
+}

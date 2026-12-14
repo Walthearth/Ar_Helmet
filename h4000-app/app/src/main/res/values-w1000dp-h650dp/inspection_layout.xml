@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="inspection_center_content">true</bool>
+    <dimen name="inspection_title_text">32sp</dimen>
+    <dimen name="inspection_preview_title_text">32sp</dimen>
+    <dimen name="inspection_question_text">24sp</dimen>
+    <dimen name="inspection_choice_text">24sp</dimen>
+    <dimen name="inspection_hint_text">18sp</dimen>
+    <dimen name="inspection_preview_text">20sp</dimen>
+    <dimen name="inspection_navigation_text">24sp</dimen>
+    <dimen name="inspection_navigation_min_height">54dp</dimen>
+    <dimen name="inspection_choice_min_height">52dp</dimen>
+    <dimen name="inspection_navigation_gap">10dp</dimen>
+    <dimen name="inspection_content_padding">8dp</dimen>
+</resources>

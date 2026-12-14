@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.train_operate.mapper.NetworkMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.train_operate.entity.Network">
+            <id property="networkId" column="network_id" jdbcType="INTEGER"/>
+            <result property="switchLight" column="switch_light" jdbcType="INTEGER"/>
+            <result property="indicatorLight" column="indicator_light" jdbcType="INTEGER"/>
+            <result property="opticalPort" column="optical_port" jdbcType="INTEGER"/>
+            <result property="electricalLight" column="electrical_light" jdbcType="INTEGER"/>
+            <result property="wiring" column="wiring" jdbcType="INTEGER"/>
+            <result property="createTime" column="create_time" jdbcType="TIMESTAMP"/>
+            <result property="updateTime" column="update_time" jdbcType="TIMESTAMP"/>
+            <result property="previousTaskId" column="previous_task_id" jdbcType="INTEGER"/>
+            <result property="remark" column="remark" jdbcType="VARCHAR"/>
+            <result property="userId" column="user_id" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        network_id,switch_light,indicator_light,
+        optical_port,electrical_light,wiring,
+        create_time,update_time,previous_task_id,
+        remark,user_id
+    </sql>
+
+    <select id="selectNormalCount" resultType="integer">
+        SELECT
+                (switch_light = 1) +
+                (indicator_light = 1) +
+                (optical_port = 1) +
+                (electrical_light = 1) +
+                (wiring = 1) AS network_normal_num
+        FROM tb_network
+        WHERE network_id = #{networkId} AND is_delete = 0
+    </select>
+
+    <select id="selectNormalCountBatch" resultType="com.example.train_operate.dto.TaskIdNormalCountDTO">
+        SELECT
+            network_id AS taskId,
+            (switch_light = 1) +
+            (indicator_light = 1) +
+            (optical_port = 1) +
+            (electrical_light = 1) +
+            (wiring = 1) AS normalCount
+        FROM tb_network
+        WHERE is_delete = 0
+          AND network_id IN
+        <foreach collection="networkIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectNormalTotalCount" resultType="integer">
+        SELECT SUM(network_normal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (switch_light = 1) +
+                         (indicator_light = 1) +
+                         (optical_port = 1) +
+                         (electrical_light = 1) +
+                         (wiring = 1) AS network_normal_num
+                 FROM tb_network
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+
+    <select id="selectAbnormalTotalCount" resultType="integer">
+        SELECT SUM(network_abnormal_num) AS total_sum
+        FROM (
+                 SELECT
+                         (switch_light = 1) +
+                         (indicator_light = 1) +
+                         (optical_port = 1) +
+                         (electrical_light = 1) +
+                         (wiring = 1) AS network_abnormal_num
+                 FROM tb_network
+                 WHERE is_delete = 0
+             ) AS subquery
+    </select>
+</mapper>

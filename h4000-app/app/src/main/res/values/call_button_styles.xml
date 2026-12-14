@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer name="action_button_feedback_ms">220</integer>
+
+    <style name="CallActionButton">
+        <item name="android:background">@drawable/call_action_button_background</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="backgroundTint">@null</item>
+        <item name="android:focusable">true</item>
+        <item name="android:textColor">@color/call_action_button_text</item>
+    </style>
+</resources>

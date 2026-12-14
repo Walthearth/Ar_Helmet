@@ -1,0 +1,16 @@
+node_modules/
+build/
+.gradle/
+.kotlin/
+dist/
+logs/
+.uploads/
+_verify/
+local.properties
+.env.local
+.env.*.local
+*.apk
+*.aab
+*.jks
+*.keystore
+*.rdb

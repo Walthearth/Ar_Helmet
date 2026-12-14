@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.train_operate.mapper.MeetingInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.train_operate.entity.MeetingInfo">
+            <id property="meetingId" column="meeting_id" jdbcType="INTEGER"/>
+            <result property="meetingNo" column="meeting_no" jdbcType="VARCHAR"/>
+            <result property="meetingName" column="meeting_name" jdbcType="VARCHAR"/>
+            <result property="createTime" column="create_time" jdbcType="TIMESTAMP"/>
+            <result property="endTime" column="end_time" jdbcType="TIMESTAMP"/>
+            <result property="createUserId" column="create_user_id" jdbcType="INTEGER"/>
+            <result property="meetingStatus" column="meeting_status" jdbcType="TINYINT"/>
+            <result property="isDelete" column="is_delete" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        meeting_id,meeting_no,meeting_name,
+        create_time,end_time,create_user_id,
+        meeting_status,is_delete
+    </sql>
+</mapper>

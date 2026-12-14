@@ -1,0 +1,69 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/dialog_background"
+    android:padding="24dp"
+    android:maxWidth="600dp"> <!-- 添加最大宽度限制 -->
+
+    <TextView
+        android:id="@+id/recognitionState"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="声纹识别中..."
+        android:textSize="18sp"
+        android:textColor="#333333"
+        android:textStyle="bold"
+        android:layout_gravity="center" />
+
+    <TextView
+        android:id="@+id/recognitionText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="识别内容"
+        android:textSize="18sp"
+        android:textColor="#666666"
+        android:layout_gravity="center"
+        android:layout_marginTop="8dp" />
+
+    <!-- 声纹动态特效区域 -->
+    <com.example.eyeandroidproject.view.VoicePrintView
+        android:id="@+id/voicePrintView"
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:layout_marginVertical="24dp"
+        android:background="#1A4CAF50" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:layout_marginTop="16dp">
+
+        <Button
+            android:id="@+id/btnCancel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="取消"
+            android:textSize="18sp"
+            android:textColor="#666666"
+            android:backgroundTint="#E0E0E0"
+            android:layout_marginEnd="8dp" />
+
+        <Button
+            android:id="@+id/btnConfirm"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="完成"
+            android:textSize="18sp"
+            android:textColor="@android:color/white"
+            android:backgroundTint="#4CAF50"
+            android:layout_marginStart="8dp" />
+
+    </LinearLayout>
+
+</LinearLayout>

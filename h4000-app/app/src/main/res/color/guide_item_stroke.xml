@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 指导书列表项描边：旋钮选中/聚焦时橙色高亮，默认黑色（保持原视觉） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:color="#FF6D00" />
+    <item android:state_focused="true" android:color="#FF6D00" />
+    <item android:color="#000000" />
+</selector>
