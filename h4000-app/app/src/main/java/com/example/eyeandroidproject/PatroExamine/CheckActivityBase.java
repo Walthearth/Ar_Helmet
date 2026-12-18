@@ -153,7 +153,8 @@ public class CheckActivityBase extends BaseVoiceActivity {
     private Button scanContinueButton;
     private Button scanBackButton;
     private Button cameraButton;
-    private Button recognitionButton;
+    private Button recognitionButton, distanceButton, calibrationButton;
+    private OpticalProfiles opticalProfiles;
     private PatrolRecognitionPreview patrolRecognition;
     private boolean recognitionMode;
     private int cameraPreviewGeneration;
@@ -333,6 +334,17 @@ public class CheckActivityBase extends BaseVoiceActivity {
     @Override
     protected boolean handleExtraCommand(String command) {
         Log.i("CheckActivityBase", "语音指令: " + command);
+        if (!isGroupPreviewMode && !isPreviewMode && !isCameraPreviewVisible) {
+            switch (command) {
+                case "识别":
+                case "开启识别": recognitionButton.performClick(); return true;
+                case "视野标定":
+                case "重新标定": calibrationButton.performClick(); return true;
+                case "近距离": setOpticalDistance(60); return true;
+                case "标准距离": setOpticalDistance(100); return true;
+                case "远距离": setOpticalDistance(200); return true;
+            }
+        }
         // 模糊匹配（百度 ASR 对短词识别可能有偏差）
         if (command.contains("正常") || command.contains("没问题") || command.contains("正常")) {
             Log.i("CheckActivityBase", "处理'正常': allRadioGroups.size=" + allRadioGroups.size());
@@ -1155,7 +1167,24 @@ public class CheckActivityBase extends BaseVoiceActivity {
         // scanButton = findViewById(R.id.scanButton);
         cameraButton = findViewById(R.id.camera);
         recognitionButton = findViewById(R.id.patrolRecognitionButton);
-        patrolRecognition = new PatrolRecognitionPreview(cameraPreview);
+        opticalProfiles = new OpticalProfiles(this);
+        patrolRecognition = new PatrolRecognitionPreview(findViewById(R.id.main), opticalProfiles);
+        distanceButton = findViewById(R.id.opticalDistance);
+        calibrationButton = findViewById(R.id.opticalCalibration);
+        distanceButton.setOnClickListener(v -> {
+            int[] options = OpticalMap.DISTANCES;
+            int current = opticalProfiles.distance();
+            for (int i = 0; i < options.length; i++) {
+                if (options[i] == current) {
+                    setOpticalDistance(options[(i + 1) % options.length]);
+                    break;
+                }
+            }
+        });
+        calibrationButton.setOnClickListener(v -> {
+            if (recognitionMode) closeCameraPreviewOverlay();
+            startActivity(new Intent(this, OpticalCalibrationActivity.class));
+        });
         voiceRemarkButton = findViewById(R.id.voiceRemarkButton);
         // 立即设置语音标注按钮背景为透明，避免默认灰色背景
         if (voiceRemarkButton != null) {
@@ -1287,7 +1316,7 @@ public class CheckActivityBase extends BaseVoiceActivity {
         boolean centered = singleQuestion && getResources().getBoolean(R.bool.inspection_center_content);
         int spacerVisibility = centered ? View.INVISIBLE : View.GONE;
         findViewById(R.id.inspectionTopSpace).setVisibility(spacerVisibility);
-        findViewById(R.id.inspectionBottomSpace).setVisibility(spacerVisibility);
+        findViewById(R.id.inspectionBottomSpace).setVisibility(isGroupPreviewMode ? spacerVisibility : View.VISIBLE);
 
         LinearLayout content = findViewById(R.id.inspectionQuestionContent);
         content.setGravity(centered ? Gravity.CENTER_VERTICAL : Gravity.TOP);
@@ -5023,16 +5052,15 @@ public class CheckActivityBase extends BaseVoiceActivity {
     /**
      * 拍照按钮点击事件
      */
+    private void setOpticalDistance(int cm) {
+        opticalProfiles.distance(cm);
+        distanceButton.setText("距离  " + cm + " cm");
+        patrolRecognition.changeDistance();
+    }
+
     private void onCameraButtonClick() {
-        if (recognitionMode) {
-            if (cameraPreview.getPreviewStreamState().getValue() == PreviewView.StreamState.STREAMING) {
-                takePictureFromCameraPreview();
-            } else {
-                showToast("相机正在启动");
-            }
-        } else {
-            openCameraPreviewForCapture();
-        }
+        if (recognitionMode) closeCameraPreviewOverlay();
+        openCameraPreviewForCapture();
     }
 
     private void openCameraPreviewForCapture() {
@@ -5057,13 +5085,13 @@ public class CheckActivityBase extends BaseVoiceActivity {
         }
         isCameraPreviewVisible = true;
         configureRecognitionPreview(withRecognition);
-        cameraPreviewOverlay.setVisibility(View.VISIBLE);
-        cameraPreviewOverlay.setAlpha(1f);
-        cameraPreview.setVisibility(View.VISIBLE);
-        cameraPreview.setAlpha(1f);
-        cameraPreviewOverlay.bringToFront();
-        if (!withRecognition && cameraPreviewCancelButton != null) {
-            cameraPreviewCancelButton.requestFocus();
+        if (!withRecognition) {
+            cameraPreviewOverlay.setVisibility(View.VISIBLE);
+            cameraPreviewOverlay.setAlpha(1f);
+            cameraPreview.setVisibility(View.VISIBLE);
+            cameraPreview.setAlpha(1f);
+            cameraPreviewOverlay.bringToFront();
+            if (cameraPreviewCancelButton != null) cameraPreviewCancelButton.requestFocus();
         }
 
         pauseVoiceRecognition();
@@ -5079,11 +5107,15 @@ public class CheckActivityBase extends BaseVoiceActivity {
                     return;
                 }
                 try {
-                    bindPreview(future.get());
-                    if (withRecognition && generation == cameraPreviewGeneration) {
-                        patrolRecognition.start();
+                    cameraProvider = future.get();
+                    if (withRecognition) {
+                        cameraProvider.unbindAll();
+                        cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA,
+                                patrolRecognition.start());
+                    } else {
+                        bindPreview(cameraProvider);
                     }
-                } catch (ExecutionException | InterruptedException error) {
+                } catch (ExecutionException | InterruptedException | RuntimeException error) {
                     Log.e("CheckActivityBase", "Unable to open camera preview", error);
                     showToast("摄像头启动失败");
                     closeCameraPreviewOverlay();
@@ -5094,28 +5126,10 @@ public class CheckActivityBase extends BaseVoiceActivity {
 
     private void configureRecognitionPreview(boolean enabled) {
         recognitionMode = enabled;
-        RelativeLayout.LayoutParams bounds =
-                (RelativeLayout.LayoutParams) cameraPreviewOverlay.getLayoutParams();
-        if (enabled) {
-            bounds.removeRule(RelativeLayout.ALIGN_PARENT_END);
-            bounds.addRule(RelativeLayout.START_OF, R.id.controlPanel);
-        } else {
-            bounds.removeRule(RelativeLayout.START_OF);
-            bounds.addRule(RelativeLayout.ALIGN_PARENT_END);
-        }
-        cameraPreviewOverlay.setLayoutParams(bounds);
-        cameraPreview.setImplementationMode(enabled ? PreviewView.ImplementationMode.COMPATIBLE
-                : PreviewView.ImplementationMode.PERFORMANCE);
-        findViewById(R.id.cameraPreviewBottom).setVisibility(enabled ? View.GONE : View.VISIBLE);
         recognitionButton.setText(enabled ? "关闭识别" : "识别");
-        if (!enabled) {
-            patrolRecognition.stop();
-        }
+        if (!enabled) patrolRecognition.stop();
     }
 
-    /**
-     * 关闭相机预览框并恢复原界面
-     */
     private void closeCameraPreviewOverlay() {
         cameraPreviewGeneration++;
         if (recognitionMode) {
@@ -5397,6 +5411,8 @@ public class CheckActivityBase extends BaseVoiceActivity {
             actionButtonsList.add(cameraButton);
             if (!isGroupPreviewMode) {
                 actionButtonsList.add(recognitionButton);
+                actionButtonsList.add(distanceButton);
+                actionButtonsList.add(calibrationButton);
             }
             // 只在组预览模式下添加确认按钮
             if (isGroupPreviewMode && confirmButton != null) {
@@ -5505,7 +5521,7 @@ public class CheckActivityBase extends BaseVoiceActivity {
                 // 添加底部操作按钮
                 // 顺序：上一步、下一步、扫描、拍照、首页、通话（非组预览模式，不包含确认按钮）
                 Button[] bottomButtons = { prevPageButton, nextPageButton, scanButton, cameraButton,
-                        recognitionButton, backButton,
+                        recognitionButton, distanceButton, calibrationButton, backButton,
                         guideButton, videoCallButton };
                 for (Button button : bottomButtons) {
                     if (button != null) {
@@ -5566,6 +5582,8 @@ public class CheckActivityBase extends BaseVoiceActivity {
         bottomButtonsList.add(cameraButton);
         if (!isGroupPreviewMode) {
             bottomButtonsList.add(recognitionButton);
+            bottomButtonsList.add(distanceButton);
+            bottomButtonsList.add(calibrationButton);
         }
         // 只在组预览模式下添加确认按钮
         if (isGroupPreviewMode && confirmButton != null) {
@@ -5649,6 +5667,8 @@ public class CheckActivityBase extends BaseVoiceActivity {
         bottomButtonsList.add(cameraButton);
         if (!isGroupPreviewMode) {
             bottomButtonsList.add(recognitionButton);
+            bottomButtonsList.add(distanceButton);
+            bottomButtonsList.add(calibrationButton);
         }
         // 只在组预览模式下添加确认按钮
         if (isGroupPreviewMode && confirmButton != null) {
@@ -5754,7 +5774,7 @@ public class CheckActivityBase extends BaseVoiceActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // 返回巡检界面时，始终隐藏相机景象预览框，但不解除相机绑定，确保检测算法继续运行
+        distanceButton.setText("距离  " + opticalProfiles.distance() + " cm");
         isCameraPreviewVisible = false;
         if (cameraPreviewOverlay != null) {
             cameraPreviewOverlay.setVisibility(View.GONE);
@@ -5766,7 +5786,6 @@ public class CheckActivityBase extends BaseVoiceActivity {
         }
         showAllMainContentAfterCamera();
         shouldKeepCameraHiddenOnResume = false;
-        // 不在 onResume 自动启动摄像头预览；检测算法由已绑定的 ImageAnalysis 持续运行
     }
 
     @Override
@@ -5780,7 +5799,7 @@ public class CheckActivityBase extends BaseVoiceActivity {
             }
         }
         super.onPause();
-        // 暂停时只记录返回后需要隐藏预览框，不进行解绑，避免停止检测算法
+        // 返回时由用户重新开启预览或实景识别
         shouldKeepCameraHiddenOnResume = true;
         if (cameraPreviewOverlay != null) {
             cameraPreviewOverlay.setVisibility(View.GONE);
@@ -6178,6 +6197,11 @@ public class CheckActivityBase extends BaseVoiceActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             int keyCode = event.getKeyCode();
+            if (keyCode == KeyEvent.KEYCODE_NAVIGATE_PREVIOUS) keyCode = KeyEvent.KEYCODE_DPAD_LEFT;
+            if (keyCode == KeyEvent.KEYCODE_NAVIGATE_NEXT) keyCode = KeyEvent.KEYCODE_DPAD_RIGHT;
+            if (keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) keyCode = KeyEvent.KEYCODE_ENTER;
+            if (event.getRepeatCount() > 0 && (keyCode == KeyEvent.KEYCODE_ENTER
+                    || keyCode == KeyEvent.KEYCODE_DPAD_CENTER)) return true;
 
             if (!recognitionMode && cameraPreviewOverlay != null
                     && cameraPreviewOverlay.getVisibility() == View.VISIBLE) {

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H4000 · 九点标定靶</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#163447;font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{min-height:100vh;display:grid;place-items:center}
+.dot{width:min(22vmin,55mm);aspect-ratio:1;background:#ff00bb;border-radius:50%;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+header,footer{position:fixed;inset:0 0 auto;padding:20px 5vw;display:flex;align-items:center;justify-content:space-between;gap:12px}
+footer{inset:auto 0 0;color:#325363;flex-wrap:wrap}
+button{border:1px solid #95b4c2;border-radius:8px;background:white;cursor:pointer;padding:10px 16px;color:#123748;font:inherit}
+header strong{font-size:19px}
+.clean header,.clean footer,:fullscreen header,:fullscreen footer{display:none}
+@page{size:A4;margin:0}
+@media print{header,footer{display:none}main{height:292mm;min-height:0}.dot{width:55mm}}
+</style>
+<header><strong>H4000　/　九点视野标定</strong><div><button onclick="window.print()">打印</button> <button id="full">仅显示圆点</button></div></header>
+<main><div class="dot"></div></main>
+<footer>固定屏幕，眼睛距圆点约 1 米。转头对准同一个圆心，十字变绿并对齐后按确认。<span>按 Esc 或点空白处退出纯色模式</span></footer>
+<script>
+const page=document.documentElement;
+document.getElementById('full').onclick=async()=>{
+  page.classList.add('clean');
+  try{await page.requestFullscreen()}catch{}
+};
+function end(){
+  page.classList.remove('clean');
+  if(document.fullscreenElement)document.exitFullscreen();
+}
+document.querySelector('main').onclick=end;
+document.onkeydown=e=>{if(e.key==='Escape')end()};
+document.onfullscreenchange=()=>{if(!document.fullscreenElement)page.classList.remove('clean')};
+</script></html>

@@ -5,183 +5,212 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
-import android.widget.FrameLayout;
-
-import androidx.camera.view.PreviewView;
-
+import android.view.ViewGroup;
+import androidx.camera.core.ImageAnalysis;
+import androidx.camera.core.ImageProxy;
 import java.util.Collections;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-final class PatrolRecognitionPreview {
-    private static final long SAMPLE_INTERVAL_MS = 750;
-    private static final long BOX_EXPIRY_MS = 2000;
-    private static final String TAG = "PatrolRecognition";
-
-    private final PreviewView preview;
+/** H4000 optical overlay. The camera feeds inference only, never a display surface. */
+final class PatrolRecognitionPreview implements SensorEventListener {
+    private static final String TAG="PatrolRecognition";
+    private static final int EXPIRY_MS=800;
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final OpticalProfiles profiles;
     private final Overlay overlay;
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService inference = Executors.newSingleThreadExecutor();
-    private final Runnable poll = this::sample;
-    // Read and written only by the inference worker.
+    private final SensorManager sensors;
+    private ImageAnalysis analysis;
+    private volatile int generation;
+    private volatile long blockedUntil;
+    private int cm;
+    private OpticalMap map;
+    private String geometry,mode;
+    private final Runnable expire;
+    // Inference thread only
     private PatrolObjectDetector detector;
-    private boolean enabled;
-    private boolean busy;
-    private int generation;
-    private long lastFrame;
+    private long nextFrame;
 
-    PatrolRecognitionPreview(PreviewView preview) {
-        this.preview = preview;
-        overlay = new Overlay(preview.getContext());
-        FrameLayout container = (FrameLayout) preview.getParent();
-        container.addView(overlay, container.indexOfChild(preview) + 1,
-                new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT));
+    PatrolRecognitionPreview(ViewGroup root,OpticalProfiles profiles) {
+        this.profiles=profiles;
+        sensors=(SensorManager)root.getContext().getSystemService(Context.SENSOR_SERVICE);
+        overlay=new Overlay(root.getContext());
+        expire=()->overlay.clear("等待新帧");
         overlay.setVisibility(View.GONE);
+        overlay.setElevation(root.getResources().getDisplayMetrics().density);
+        root.addView(overlay,new ViewGroup.LayoutParams(-1,-1));
     }
 
-    void start() {
-        if (enabled) {
-            return;
-        }
-        enabled = true;
-        lastFrame = 0;
+    ImageAnalysis start() {
+        int id=++generation;
+        geometry=null;
+        blockedUntil=0;
+        cm=profiles.distance();
         overlay.setVisibility(View.VISIBLE);
-        overlay.show(Collections.emptyList(), "正在启动识别…");
-        main.post(poll);
+        overlay.clear("正在启动实景识别");
+        analysis=OpticalFrames.create(overlay.getDisplay().getRotation());
+        if(sensors!=null) {
+            Sensor gyro=sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+            if(gyro!=null) sensors.registerListener(this,gyro,SensorManager.SENSOR_DELAY_GAME,ui);
+        }
+        analysis.setAnalyzer(worker,image->analyze(image,id));
+        return analysis;
     }
+
+    void changeDistance() {
+        cm=profiles.distance();
+        if(analysis!=null) {
+            geometry=null;
+            overlay.clear("正在更新距离");
+        }
+    }
+
+    @Override public void onSensorChanged(SensorEvent event) {
+        if(analysis==null) return;
+        float[] v=event.values;
+        // Hide stale geometry during a turn; no claim of world tracking.
+        if(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]>.04f) {
+            blockedUntil=SystemClock.elapsedRealtime()+180;
+            ui.removeCallbacks(expire);
+            overlay.clear("转动中 · 暂停标框");
+        }
+    }
+    @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {}
 
     void stop() {
-        if (!enabled) {
-            return;
-        }
-        enabled = false;
-        generation++;
-        main.removeCallbacks(poll);
-        overlay.show(Collections.emptyList(), "");
+        ++generation;
+        if(sensors!=null) sensors.unregisterListener(this);
+        ui.removeCallbacks(expire);
+        overlay.clear("");
         overlay.setVisibility(View.GONE);
-        inference.execute(() -> {
-            if (detector != null) {
-                detector.close();
-                detector = null;
-            }
-        });
+        if(analysis!=null) {
+            analysis.clearAnalyzer();
+            analysis=null;
+            worker.execute(()->{
+                if(detector!=null) { detector.close(); detector=null; }
+                nextFrame=0;
+            });
+        }
     }
 
     void close() {
         stop();
-        inference.shutdown();
+        worker.shutdown();
     }
 
-    private void sample() {
-        if (!enabled) {
-            return;
-        }
-        main.postDelayed(poll, SAMPLE_INTERVAL_MS);
-        long now = SystemClock.elapsedRealtime();
-        if (lastFrame != 0 && now - lastFrame > BOX_EXPIRY_MS) {
-            lastFrame = 0;
-            overlay.show(Collections.emptyList(), "正在识别…");
-        }
-        if (busy || preview.getPreviewStreamState().getValue() != PreviewView.StreamState.STREAMING) {
-            return;
-        }
-        // A bitmap of the displayed preview already includes its rotation and crop.
-        Bitmap frame = preview.getBitmap();
-        if (frame == null) {
-            return;
-        }
-        busy = true;
-        int requestGeneration = generation;
-        inference.execute(() -> detect(frame, requestGeneration, now));
-    }
-
-    private void detect(Bitmap frame, int requestGeneration, long capturedAt) {
+    private void analyze(ImageProxy image,int id) {
+        long time=SystemClock.elapsedRealtime();
+        Bitmap frame=null;
         try {
-            if (detector == null) {
-                detector = new PatrolObjectDetector(preview.getContext().getApplicationContext().getAssets());
-            }
-            List<PatrolObjectDetector.Detection> boxes = detector.detect(frame);
-            main.post(() -> {
-                busy = false;
-                if (enabled && requestGeneration == generation
-                        && SystemClock.elapsedRealtime() - capturedAt <= BOX_EXPIRY_MS) {
-                    lastFrame = SystemClock.elapsedRealtime();
-                    overlay.show(boxes, boxes.isEmpty() ? "未识别到目标" : "已识别 " + boxes.size() + " 项");
+            if(id!=generation || time<blockedUntil || time<nextFrame) return;
+            nextFrame=time+180;
+            String key=OpticalFrames.geometry(image);
+            frame=OpticalFrames.upright(image);
+            // Back camera 4.71 mm, active area 6.4 x 4.8 mm; fallback only for extrapolation.
+            double fy=4.71/Math.min(4.8,6.4*frame.getHeight()/frame.getWidth());
+            if(detector==null) detector=new PatrolObjectDetector(overlay.getContext().getAssets());
+            List<PatrolObjectDetector.Detection> results=detector.detect(frame);
+            ui.post(()->{
+                if(generation!=id || time<blockedUntil) return;
+                if(!key.equals(geometry)) {
+                    geometry=key;
+                    TreeMap<Integer,OpticalMap> calibrated=profiles.load(key);
+                    map=OpticalMap.at(calibrated,cm,fy);
+                    mode=map==null?"未标定":calibrated.containsKey(cm)?"已标定":
+                            calibrated.floorKey(cm)!=null && calibrated.ceilingKey(cm)!=null?"插值":"估算";
+                    Log.i(TAG,"Analysis only "+key+" "+mode+" "+cm+"cm, objects="+results.size()
+                            +" elapsed="+(SystemClock.elapsedRealtime()-time)+"ms");
                 }
+                long ttl=EXPIRY_MS-(SystemClock.elapsedRealtime()-time);
+                ui.removeCallbacks(expire);
+                if(ttl<=0) {
+                    overlay.clear("帧延迟过高 · 暂停标框");
+                    return;
+                }
+                overlay.map=map;
+                overlay.boxes=map==null? Collections.emptyList():results;
+                overlay.message(cm+" cm  ·  "+mode+"  ·  检出 "+results.size()+" 项"
+                        +(map==null?"   请先进行视野标定":""));
+                overlay.invalidate();
+                ui.postDelayed(expire,ttl);
             });
-        } catch (Exception | LinkageError error) {
-            Log.w(TAG, "Inference unavailable", error);
-            main.post(() -> {
-                busy = false;
-                if (enabled && requestGeneration == generation) {
-                    main.removeCallbacks(poll);
-                    overlay.show(Collections.emptyList(), "图像识别暂不可用");
-                }
+        } catch(Exception | LinkageError ex) {
+            Log.e(TAG,"Analysis failed",ex);
+            ui.post(()->{
+                if(id!=generation) return;
+                stop();
+                overlay.setVisibility(View.VISIBLE);
+                overlay.clear("实景识别不可用，请关闭后重试");
             });
         } finally {
-            frame.recycle();
+            if(frame!=null) frame.recycle();
+            image.close();
         }
     }
 
     private static final class Overlay extends View {
-        private final float density = getResources().getDisplayMetrics().density;
-        private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint background = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private List<PatrolObjectDetector.Detection> boxes = Collections.emptyList();
-        private String status = "";
+        final Paint stroke=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint text=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path path=new Path();
+        List<PatrolObjectDetector.Detection> boxes=Collections.emptyList();
+        OpticalMap map;
+        String status="";
 
         Overlay(Context context) {
             super(context);
-            outline.setColor(Color.rgb(34, 224, 160));
-            outline.setStyle(Paint.Style.STROKE);
-            outline.setStrokeWidth(3 * density);
-            background.setColor(0xe61b654d);
+            setBackgroundColor(Color.BLACK);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(4);
+            stroke.setColor(0xff42ffc2);
             text.setColor(Color.WHITE);
-            text.setTextSize(20 * getResources().getDisplayMetrics().scaledDensity);
+            text.setTextSize(30);
             text.setFakeBoldText(true);
         }
 
-        void show(List<PatrolObjectDetector.Detection> results, String message) {
-            boxes = results;
-            if (!status.equals(message)) {
-                status = message;
-                setContentDescription(message);
+        void message(String msg) {
+            if(!status.equals(msg)) {
+                status=msg;
+                setContentDescription(msg);
+                invalidate();
             }
-            invalidate();
         }
 
-        @Override
-        protected void onDraw(Canvas canvas) {
+        void clear(String msg) {
+            if(!boxes.isEmpty()) invalidate();
+            boxes=Collections.emptyList();
+            message(msg);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            for (PatrolObjectDetector.Detection box : boxes) {
-                float left = box.left * getWidth();
-                float top = box.top * getHeight();
-                canvas.drawRect(left, top, box.right * getWidth(), box.bottom * getHeight(), outline);
-                String label = box.label + " " + Math.round(100 * box.score) + "%";
-                drawLabel(canvas, label, left, top - 2 * density - text.getFontSpacing());
+            canvas.scale(getWidth()/1920f,getHeight()/1080f);
+            for(PatrolObjectDetector.Detection box:boxes) {
+                float x=(float)map.x(box.left,box.top)*1920;
+                float y=(float)map.y(box.left,box.top)*1080;
+                path.reset();
+                path.moveTo(x,y);
+                path.lineTo((float)map.x(box.right,box.top)*1920,(float)map.y(box.right,box.top)*1080);
+                path.lineTo((float)map.x(box.right,box.bottom)*1920,(float)map.y(box.right,box.bottom)*1080);
+                path.lineTo((float)map.x(box.left,box.bottom)*1920,(float)map.y(box.left,box.bottom)*1080);
+                path.close();
+                canvas.drawPath(path,stroke);
+                if(x>=0 && x<1920 && y>=0 && y<1080)
+                    canvas.drawText(box.label+" "+Math.round(box.score*100)+"%",x,Math.max(40,y-10),text);
             }
-            if (!status.isEmpty()) {
-                drawLabel(canvas, status, 12 * density, 12 * density);
-            }
-        }
-
-        private void drawLabel(Canvas canvas, String label, float x, float y) {
-            float inset = 5 * density;
-            float width = text.measureText(label) + inset * 2;
-            float height = text.getFontSpacing() + inset * 2;
-            float left = Math.max(0, Math.min(x, getWidth() - width));
-            float top = Math.max(0, Math.min(y, getHeight() - height));
-            canvas.drawRoundRect(left, top, left + width, top + height,
-                    5 * density, 5 * density, background);
-            canvas.drawText(label, left + inset, top + inset - text.ascent(), text);
+            canvas.drawText(status,42,87,text);
         }
     }
 }

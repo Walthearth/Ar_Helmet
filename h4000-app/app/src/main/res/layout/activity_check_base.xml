@@ -535,11 +535,32 @@
             </LinearLayout>
         </LinearLayout>
 
-        <Space
+        <LinearLayout
             android:id="@+id/inspectionBottomSpace"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1.4" />
+            android:layout_weight="1.4"
+            android:gravity="top"
+            android:paddingTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/opticalDistance"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#8CE8FF"
+                android:textSize="@dimen/inspection_navigation_text" />
+
+            <Button
+                android:id="@+id/opticalCalibration"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="视野标定"
+                android:textColor="#8CE8FF"
+                android:textSize="@dimen/inspection_navigation_text" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- YOLO检测框叠加层（顶层，始终可见） -->
