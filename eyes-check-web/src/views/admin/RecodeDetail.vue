@@ -855,7 +855,7 @@ header::before {
   left: 0;
   width: 100%;
   height: 4px;
-  background: linear-gradient(90deg, #6a11cb 0%, #2575fc 100%);
+  background: linear-gradient(90deg, #24282e 0%, #1677db 100%);
 }
 
 .main-content {
@@ -877,7 +877,7 @@ header::before {
 .image-title {
   font-size: 18px;
   margin-bottom: 15px;
-  color: #6a11cb;
+  color: #24282e;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -908,7 +908,7 @@ header::before {
 .image-placeholder i {
   font-size: 60px;
   margin-bottom: 15px;
-  color: #6a11cb;
+  color: #24282e;
   opacity: 0.5;
 }
 
@@ -929,7 +929,7 @@ header::before {
 .section-title {
   font-size: 18px;
   margin-bottom: 20px;
-  color: #6a11cb;
+  color: #24282e;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -960,7 +960,7 @@ header::before {
 
 .normal {
   background: linear-gradient(135deg, #e6f7ff 0%, #f0f9ff 100%);
-  border-left: 4px solid #2575fc;
+  border-left: 4px solid #1677db;
 }
 
 .abnormal {
@@ -981,7 +981,7 @@ header::before {
 }
 
 .normal .card-value {
-  color: #2575fc;
+  color: #1677db;
 }
 
 .abnormal .card-value {
@@ -1015,7 +1015,7 @@ header::before {
   padding: 10px 0;
   border-bottom: 1px solid #eee;
   font-weight: 600;
-  color: #6a11cb;
+  color: #24282e;
 }
 
 .list-item {
@@ -1079,8 +1079,8 @@ footer {
   z-index: -1;
   opacity: 0.05;
   background:
-    radial-gradient(circle at 20% 30%, #6a11cb 0%, transparent 50%),
-    radial-gradient(circle at 80% 70%, #2575fc 0%, transparent 50%);
+    radial-gradient(circle at 20% 30%, #24282e 0%, transparent 50%),
+    radial-gradient(circle at 80% 70%, #1677db 0%, transparent 50%);
 }
 
 .pulse {
@@ -1088,7 +1088,7 @@ footer {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #6a11cb;
+  background: #24282e;
   margin-right: 8px;
   animation: pulse 2s infinite;
 }

@@ -9,7 +9,7 @@
     </a-flex>
 
 
-    <a-table :columns="columns" :data-source="dataList"   >
+    <a-table :scroll="{ x: 760 }" :columns="columns" :data-source="dataList"   >
       <!--表头 -->
       <template #headerCell="{ column }" >
         <template v-if="column.key === 'id'">
@@ -250,5 +250,3 @@ const handleUpdatePsw = async () => {
 }
 
 </style>
-
-

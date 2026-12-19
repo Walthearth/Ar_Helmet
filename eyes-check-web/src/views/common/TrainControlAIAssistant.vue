@@ -5,10 +5,10 @@
       <!-- 功能菜单 -->
       <div class="nav-menu">
         <!-- 新对话按钮 -->
-        <div class="nav-item" @click="startNewChat">
+        <button type="button" class="nav-item" @click="startNewChat">
           <PlusOutlined class="icon-gap" />
           新对话
-        </div>
+        </button>
       </div>
       <!-- 历史记录列表区域 -->
       <div class="history-section">
@@ -40,7 +40,7 @@
       <!-- 顶部标题栏 -->
       <header class="chat-header">
         <div class="header-info">
-          <h3>列控巡检AI助手——轻轨灵眸</h3>
+          <h3>轻轨灵眸 · AI 列控助手</h3>
           <span class="status-dot"></span>
           <span class="status-text">在线</span>
         </div>
@@ -78,7 +78,7 @@
                 <RobotOutlined />
               </template>
             </a-avatar>
-            <a-avatar v-else style="background-color: orange">
+            <a-avatar v-else style="background-color: #25272b">
               {{ authStore.user?.userName || 'User' }}
             </a-avatar>
           </div>

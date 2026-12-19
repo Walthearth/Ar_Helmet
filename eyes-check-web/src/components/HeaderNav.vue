@@ -1,123 +1,36 @@
 <template>
-  <a-row id="header-nav" :wrap="false">
-    <!--项目的logo和标题-->
-    <a-col flex="200px">
-      <div class="logoBox">
-        <img src="../assets/logo.png" />
-        <div class="title">AR智慧巡检后台管理</div>
-      </div>
-    </a-col>
-
-    <!-- 中间导航条    -->
-    <a-col flex="auto">
-      <EllipsisOutlined>
-        <a-menu v-model:selectedKeys="current" mode="horizontal" :items="items" @click="selectNav"  overflowedIndicator=""/>
-      </EllipsisOutlined>
-    </a-col>
-
-    <!--  头像  -->
-    <a-col flex="150px">
-      <div class="loginShowBox">
-
-        <div class="headerMain" v-if="authStore.user?.id">
-          <a-dropdown>
-            <a class="ant-dropdown-link" @click.prevent>
-              <div class="header-box">
-                <a-avatar size="large"   style="background-color: orange; vertical-align: middle">
-                  {{ authStore.user.userName }}
-                </a-avatar>
-              </div>
-            </a>
-            <template #overlay>
-              <a-menu>
-                <a-menu-item @click="userLoginOut">
-                  <a href="javascript:;">注销登录</a>
-                </a-menu-item>
-              </a-menu>
-            </template>
-          </a-dropdown>
-
-          <div class="user-name">
-            {{ authStore.user.userName ?? '无名' }}
-          </div>
-        </div>
-        <div v-else>
-          <a-button type="primary" href="/user/login">登录</a-button>
-        </div>
-      </div>
-    </a-col>
-  </a-row>
+  <div class="rail-nav">
+    <RouterLink class="brand" to="/">AR<span>〈列控巡检〉</span></RouterLink>
+    <nav :class="{ open }">
+      <RouterLink v-for="[url, label] in links" :key="url" :to="url" @click="open = false">{{
+        label
+      }}</RouterLink>
+    </nav>
+    <button class="menu" aria-label="切换导航" :aria-expanded="open" @click="open = !open">
+      ☰
+    </button>
+    <button v-if="authStore.user?.id" @click="userLoginOut">退出登录</button
+    ><RouterLink v-else class="enter" to="/user/login">登录</RouterLink>
+  </div>
 </template>
-
-<script lang="ts" setup>
-import { h, ref } from 'vue'
-import { HomeOutlined, PictureOutlined,RobotOutlined,ReconciliationOutlined,UsergroupDeleteOutlined,DatabaseOutlined,PhoneOutlined} from '@ant-design/icons-vue'
+<script setup lang="ts">
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/authStore.ts'
-import { logout } from '@/api/yonghuguanli.ts'
+import { useAuthStore } from '@/stores/authStore'
+import { logout } from '@/api/yonghuguanli'
 import { message } from 'ant-design-vue'
-
-//获取存储中的用户信息
-const authStore = useAuthStore()
-
-const items = [
-  {
-    key: '/',
-    icon: () => h(HomeOutlined),
-    label: '主页',
-    title: '主页',
-  },
-  {
-    key: '/common/echarts',
-    icon: () => h(DatabaseOutlined),
-    label: '可视化数据',
-    title: '可视化数据',
-  },
-  {
-    key: '/common/AIChart',
-    icon: () => h(RobotOutlined),
-    label: 'AI列控助手',
-    title: 'AI列控助手',
-  },
-  {
-    key: '/admin/record',
-    icon: () => h(ReconciliationOutlined),
-    label: '巡检记录',
-    title: '巡检记录',
-  },
-  {
-    key: '/admin/user-manager',
-    icon: () => h(UsergroupDeleteOutlined),
-    label: '用户管理',
-    title: '用户管理',
-  },
-  {
-    key: '/admin/guide',
-    icon: () => h(PictureOutlined),
-    label: '列控指导',
-    title: '列控指导',
-  },
-  {
-    key: '/admin/devices',
-    icon: () => h(PhoneOutlined),
-    label: '远程协助',
-    title: '远程协助',
-  },
-
-]
-const router = useRouter()
-//导航栏点击事件
-const current = ref<string[]>(['/'])
-//路由跳转前执行，我们可以获取到的路径
-router.afterEach((to) => {
-  current.value = [to.path]
-})
-//页面跳转
-const selectNav = ({key}:{key:string}) => {
-  router.push(key)
-}
-
-//用户注销登录
+const authStore = useAuthStore(),
+  router = useRouter(),
+  open = ref(false)
+watch(router.currentRoute, () => (open.value = false))
+const links = [
+  ['/admin/guide', '列控指导'],
+  ['/common/AIChart', 'AI 列控助手'],
+  ['/admin/devices', '远程协助'],
+  ['/admin/record', '巡检记录'],
+  ['/common/echarts', '数据看板'],
+  ['/admin/user-manager', '用户管理'],
+] //用户注销登录
 const userLoginOut = async () => {
   const res = await logout()
   if (res.data.code === 200) {
@@ -134,48 +47,72 @@ const userLoginOut = async () => {
 }
 </script>
 <style scoped>
-#header-nav .logoBox {
-  width: 100%;
-  height: 60px;
+.rail-nav,
+nav {
   display: flex;
-  flex-flow: row nowrap;
   align-items: center;
+  gap: clamp(18px, 2.4vw, 42px);
 }
-
-#header-nav .logoBox img {
-  width: 30px;
-  height: 30px;
-  margin-right: 15px;
-}
-
-#header-nav .title {
-  font-weight: 700;
-}
-#header-nav .loginShowBox {
-  display: flex;
+.rail-nav {
   height: 100%;
-  flex-flow: row nowrap;
+  margin: auto;
+  width: 87.5%;
+  max-width: 1500px;
+  line-height: 1.4;
 }
-#header-nav .headerMain {
-  display: flex;
-  width: 100%;
-  flex-flow: row nowrap;
+a {
+  color: #aaa;
+  font-size: 16px;
 }
-#header-nav .loginShowBox .header-box {
-  height: 30px;
-  width: 30px;
-  margin-right: 30px;
+a:hover,
+.router-link-active {
+  color: white;
+}
+.brand {
+  margin-right: auto;
+  color: white;
+  font-size: 22px;
   font-weight: 700;
+  letter-spacing: 1px;
 }
-
-#header-nav .loginShowBox .user-name {
-  height: 30px;
+button,
+.enter,
+.enter:hover {
+  background: #eee;
+  color: #111;
+  border: 0;
+  border-radius: 10px;
+  padding: 7px 17px;
+  cursor: pointer;
+  font-size: 14px;
 }
-
-#header-nav .header-box img {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  overflow: hidden;
+.menu {
+  display: none;
+}
+@media (max-width: 1020px) {
+  .menu {
+    display: block;
+    color: white;
+    background: none;
+    font-size: 20px;
+    padding: 4px;
+  }
+  nav {
+    display: none;
+  }
+  nav.open {
+    position: absolute;
+    top: 64px;
+    left: 0;
+    right: 0;
+    background: #171717;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 28px 6%;
+    z-index: 99;
+  }
+  .brand {
+    font-size: 18px;
+  }
 }
 </style>

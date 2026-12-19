@@ -124,7 +124,7 @@ router.beforeEach((to, from, next) => {
   //需要认证，且未登录
   if (requiresAuth && !authStore.isAuthenticated) {
     // 需要认证但未登录，跳转到登录页
-    next('/user/login')
+    next({path:'/user/login', query:{next:to.path}})
   }else if (!requiresAuth && authStore.isAuthenticated && to.path === '/user/login') {
     // 已登录用户访问登录页，重定向到首页或其他页面
     next('/')

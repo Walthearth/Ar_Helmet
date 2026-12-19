@@ -1,6 +1,6 @@
 <template>
   <div class="video-call-container">
-    <h1>WebRTC 视频通话</h1>
+    <h1>远程协助 · 视频通话</h1>
 
     <!-- 控制面板 -->
     <div class="control-panel">
@@ -1581,5 +1581,3 @@ onMounted(() => {
   }
 }
 </style>
-
-

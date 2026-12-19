@@ -1,7 +1,7 @@
 <template>
   <div class="dashboard-container">
     <header class="dashboard-header">
-      <h1>AR列控巡检数据中心</h1>
+      <h1>巡检数据看板</h1>
       <div class="header-decoration"></div>
     </header>
 
@@ -218,9 +218,9 @@ const dataAbnormalArr = computed(() => {
 
 // 3. 配置项构建
 // 通用颜色变量
-const colorCyan = '#00f2ff';
-const colorPurple = '#bd34fe';
-const textColor = '#bce2e8';
+const colorCyan = '#77b4ff';
+const colorPurple = '#ff947c';
+const textColor = '#b8bec9';
 
 // --- 图表 1: 正常分布 (玫瑰图) ---
 const normalOption = computed(() => ({
@@ -241,7 +241,7 @@ const normalOption = computed(() => ({
         shadowColor: 'rgba(0, 242, 255, 0.5)'
       },
       // 蓝色系调色盘
-      color: ['#00f2ff', '#00c2ff', '#0091ff', '#366efd', '#5e5ce6'],
+      color: ['#77b4ff', '#00c2ff', '#0091ff', '#366efd', '#5e5ce6'],
       data: categories.map((name, i) => ({ value: dataNormalArr.value[i], name }))
     }
   ]
@@ -272,12 +272,12 @@ const totalOption = computed(() => ({
         {
           value: dataTotalRaw.value.totalNormalCount,
           name: '正常',
-          itemStyle: { color: colorCyan, shadowBlur: 15, shadowColor: colorCyan }
+          itemStyle: { color: colorCyan, shadowBlur: 0, shadowColor: colorCyan }
         },
         {
           value: dataTotalRaw.value.totalAbnormalCount,
           name: '异常',
-          itemStyle: { color: colorPurple, shadowBlur: 15, shadowColor: colorPurple }
+          itemStyle: { color: colorPurple, shadowBlur: 0, shadowColor: colorPurple }
         }
       ]
     }
@@ -311,7 +311,7 @@ const abnormalOption = computed(() => ({
       itemStyle: {
         color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
           { offset: 0, color: colorPurple },
-          { offset: 1, color: '#41295a' }
+          { offset: 1, color: '#b44535' }
         ]),
         borderRadius: [0, 10, 10, 0]
       }
@@ -393,14 +393,14 @@ const compareOption = computed(() => ({
 .dashboard-header h1 {
   margin: 0;
   font-size: 28px;
-  color: #00f2ff;
+  color: #77b4ff;
   letter-spacing: 3px;
   text-shadow: 0 0 10px rgba(0, 242, 255, 0.6);
   font-family: 'Microsoft YaHei', sans-serif;
 }
 .header-decoration {
   height: 1px;
-  background: linear-gradient(90deg, transparent, #00f2ff, transparent);
+  background: linear-gradient(90deg, transparent, #77b4ff, transparent);
   margin-top: 10px;
 }
 
@@ -440,7 +440,7 @@ const compareOption = computed(() => ({
   position: absolute;
   width: 10px;
   height: 10px;
-  border-color: #00f2ff;
+  border-color: #77b4ff;
   border-style: solid;
 }
 .corner-tl {
@@ -450,6 +450,6 @@ const compareOption = computed(() => ({
 .corner-br {
   bottom: -1px; right: -1px;
   border-width: 0 2px 2px 0;
-  border-color: #bd34fe;
+  border-color: #ff947c;
 }
 </style>

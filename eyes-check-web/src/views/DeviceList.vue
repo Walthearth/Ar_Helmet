@@ -9,11 +9,11 @@
     <!-- 设备列表 -->
     <main class="main-content">
       <div class="devices-section">
-        <h2>Android 设备 ({{ userStore.androidDevices.length }})</h2>
+        <h2>现场终端 ({{ userStore.androidDevices.length }})</h2>
 
         <div v-if="userStore.androidDevices.length === 0" class="empty-state">
-          <p>😴 暂无在线设备</p>
-          <p class="hint">等待Android设备上线...</p>
+          <p>暂无在线终端</p>
+          <p class="hint">请在现场终端登录，并确认设备已连接网络。</p>
         </div>
 
         <div v-else class="device-grid">
@@ -23,7 +23,7 @@
             class="device-card"
             :class="{ busy: device.callStatus !== 'IDLE' }"
           >
-            <div class="device-icon">🤖</div>
+            <div class="device-icon">AR</div>
             <div class="device-info">
               <h3>{{ device.displayName }}</h3>
               <p class="device-username">@{{ device.userName }}</p>
@@ -751,4 +751,3 @@ function rejectIncomingCall() {
   background: #45a049;
 }
 </style>
-

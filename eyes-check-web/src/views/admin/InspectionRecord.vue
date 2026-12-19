@@ -1,5 +1,5 @@
 <template>
-  <div class="container">
+  <div class="container record-page">
 
     <div class="stats-summary">
       <div class="stat-card total">
