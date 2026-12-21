@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="login_logo_size">30dp</dimen>
+    <dimen name="login_title_text">22sp</dimen>
+    <dimen name="login_subtitle_text">18sp</dimen>
+    <dimen name="login_input_text">16sp</dimen>
+    <dimen name="login_label_text">12sp</dimen>
+    <dimen name="login_input_height">56dp</dimen>
+    <dimen name="login_button_height">44dp</dimen>
+    <dimen name="login_button_text">18sp</dimen>
+    <dimen name="login_footer_text">12sp</dimen>
+    <dimen name="login_row_gap">8dp</dimen>
+    <dimen name="login_button_gap">12dp</dimen>
+    <dimen name="login_icon_padding">6dp</dimen>
+    <dimen name="login_icon_size">48dp</dimen>
+
+    <style name="LoginPanel">
+        <item name="android:layout_width">match_parent</item>
+    </style>
+
+    <style name="LoginIconTheme" parent="">
+        <item name="imageButtonStyle">@style/LoginIconButton</item>
+    </style>
+
+    <style name="LoginIconButton" parent="Widget.AppCompat.ImageButton">
+        <item name="android:padding">@dimen/login_icon_padding</item>
+    </style>
+
+    <style name="LoginHint" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">@dimen/login_label_text</item>
+    </style>
+
+    <style name="LoginInputBox" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+        <item name="boxStrokeColor">@color/login_box_stroke</item>
+        <item name="boxStrokeWidth">2dp</item>
+        <item name="boxStrokeWidthFocused">3dp</item>
+        <item name="android:textColorHint">#D0D0D0</item>
+        <item name="hintTextAppearance">@style/LoginHint</item>
+        <item name="hintTextColor">#FF831F</item>
+        <item name="startIconMinSize">@dimen/login_icon_size</item>
+        <item name="endIconMinSize">@dimen/login_icon_size</item>
+        <item name="startIconTint">#FF6D00</item>
+        <item name="startIconScaleType">fitCenter</item>
+    </style>
+</resources>

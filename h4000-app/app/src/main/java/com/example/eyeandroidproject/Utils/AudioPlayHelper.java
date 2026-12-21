@@ -88,15 +88,18 @@ public class AudioPlayHelper {
      * @param audioKey 音频key，对应initAudioMap中定义的key
      */
     public void playAudio(String audioKey) {
-        // 先停止当前播放
-        stop();
+
         
         if (!audioMap.containsKey(audioKey)) {
             Log.e(TAG, "Audio key not found: " + audioKey);
             return;
         }
         
-        int resId = audioMap.get(audioKey);
+        playResource(audioMap.get(audioKey));
+    }
+
+    public void playResource(int resId) {
+        stop();
         
         try {
             mediaPlayer = MediaPlayer.create(context, resId);
@@ -110,7 +113,7 @@ public class AudioPlayHelper {
             mediaPlayer.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
                 @Override
                 public void onCompletion(MediaPlayer mp) {
-                    releaseMediaPlayer();
+                    if (mp == mediaPlayer) releaseMediaPlayer();
                     Log.d(TAG, "Playback completed");
                 }
             });
@@ -120,14 +123,14 @@ public class AudioPlayHelper {
                 @Override
                 public boolean onError(MediaPlayer mp, int what, int extra) {
                     Log.e(TAG, "MediaPlayer error: " + what + ", extra: " + extra);
-                    releaseMediaPlayer();
+                    if (mp == mediaPlayer) releaseMediaPlayer();
                     return false;
                 }
             });
 
             //播放录音
             mediaPlayer.start();
-            Log.d(TAG, "Started playing: " + audioKey);
+            Log.i(TAG, "播放巡检提示: " + context.getResources().getResourceEntryName(resId));
             
         } catch (Exception e) {
             Log.e(TAG, "Error playing audio: " + e.getMessage());

@@ -317,6 +317,10 @@ public class IndoorMapActivity extends BaseVoiceActivity {
             }
         }
     }
+
+    @Override protected boolean handleExtraCommand(String cmd) {
+        int i = com.example.eyeandroidproject.Utils.VoiceCommands.itemIndex(cmd);
+        if (i >= 0 && i < destinationListContainer.getChildCount()) return press(destinationListContainer.getChildAt(i));
+        return super.handleExtraCommand(cmd);
+    }
 }
-
-

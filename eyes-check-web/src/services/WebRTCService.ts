@@ -11,6 +11,7 @@ export interface WebRTCConfig {
 
 export class WebRTCService {
   private peerConnection: RTCPeerConnection | null = null
+  private pendingIce: RTCIceCandidate[] = []
   private localStream: MediaStream | null = null
   private remoteStream: MediaStream | null = null
   private roomId: string = ''
@@ -298,7 +299,7 @@ export class WebRTCService {
         sdp: message.data.sdp,
       })
       
-      await this.peerConnection!.setRemoteDescription(offer)
+      await this.applyRemoteDescription(offer)
       console.log('✅ 远程描述已设置，当前信令状态:', this.peerConnection!.signalingState)
 
       console.log('🔧 创建 Answer...')
@@ -337,7 +338,7 @@ export class WebRTCService {
           await new Promise(resolve => setTimeout(resolve, 200))
           
           // 重试设置offer
-          await this.peerConnection!.setRemoteDescription(
+          await this.applyRemoteDescription(
             new RTCSessionDescription({
               type: 'offer',
               sdp: message.data.sdp,
@@ -394,7 +395,7 @@ export class WebRTCService {
 
     try {
       console.log('🔧 设置远程描述 (answer)...')
-      await this.peerConnection!.setRemoteDescription(
+      await this.applyRemoteDescription(
         new RTCSessionDescription({
           type: 'answer',
           sdp: message.data.sdp,
@@ -406,35 +407,43 @@ export class WebRTCService {
     }
   }
 
-  /**
-   * 处理 ICE Candidate
-   */
+  // WebSocket 可以在 setRemoteDescription 完成前连续送达多条候选。
+  private async applyRemoteDescription(description: RTCSessionDescriptionInit) {
+    const pc = this.peerConnection
+    if (!pc) throw new Error('PeerConnection 未初始化')
+    await pc.setRemoteDescription(description)
+    if (pc !== this.peerConnection) throw new DOMException('通话已切换', 'InvalidStateError')
+    const pending = this.pendingIce.splice(0)
+    for (const candidate of pending) {
+      if (pc !== this.peerConnection) throw new DOMException('通话已切换', 'InvalidStateError')
+      await this.addCandidate(pc, candidate)
+    }
+  }
+
+  private async addCandidate(pc: RTCPeerConnection, candidate: RTCIceCandidate) {
+    try {
+      await pc.addIceCandidate(candidate)
+    } catch (error) {
+      console.warn('添加 ICE Candidate 失败', error)
+    }
+  }
+
   private async handleCandidate(message: any) {
-    console.log('📩 收到 ICE Candidate，来自:', message.senderId)
-    console.log('🔍 Android ICE Candidate:', message.data.candidate)
-
-    // 🔧 检查 PeerConnection 和 remote description 是否就绪
-    if (!this.peerConnection) {
-      console.warn('⚠️ PeerConnection 未初始化，忽略 ICE Candidate')
-      return
-    }
-
-    if (!this.peerConnection.remoteDescription) {
-      console.warn('⚠️ Remote description 未设置，忽略 ICE Candidate（稍后会重新收到）')
-      return
-    }
-
+    if (this.remoteUserId && message.senderId && String(message.senderId) !== String(this.remoteUserId)) return
     try {
       const candidate = new RTCIceCandidate({
         candidate: message.data.candidate,
         sdpMid: message.data.sdpMid,
         sdpMLineIndex: message.data.sdpMLineIndex,
       })
-
-      await this.peerConnection.addIceCandidate(candidate)
-      console.log('✅ ICE Candidate 已添加')
+      const pc = this.peerConnection
+      if (!pc?.remoteDescription) {
+        if (this.pendingIce.length < 128) this.pendingIce.push(candidate)
+        return
+      }
+      await this.addCandidate(pc, candidate)
     } catch (error) {
-      console.error('❌ 添加 ICE Candidate 失败:', error)
+      console.warn('无效的 ICE Candidate', error)
     }
   }
 
@@ -460,6 +469,7 @@ export class WebRTCService {
    * 关闭连接
    */
   private closeConnection() {
+    this.pendingIce.length = 0
     console.log('🧹 关闭 PeerConnection 连接')
     
     if (this.peerConnection) {

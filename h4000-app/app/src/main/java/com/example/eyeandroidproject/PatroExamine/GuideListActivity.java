@@ -411,8 +411,22 @@ public class GuideListActivity extends BaseVoiceActivity implements StepAdapter.
         }
         return new String[]{first, second};
     }
+
+    @Override protected boolean handleExtraCommand(String cmd) {
+        if (recyclerView.getAdapter() == null || !recyclerView.isShown()) return false;
+        int count = recyclerView.getAdapter().getItemCount();
+        int delta = ("上一个".equals(cmd) || "上一项".equals(cmd)) ? -1 :
+                ("下一个".equals(cmd) || "下一项".equals(cmd)) ? 1 : 0;
+        if (delta != 0 && count > 0) {
+            selectedListIndex = Math.max(0, Math.min(count - 1, selectedListIndex + delta));
+            updateListSelection((LinearLayoutManager) recyclerView.getLayoutManager(), true);
+            return true;
+        }
+        int i = "打开".equals(cmd) || "确认".equals(cmd) ? selectedListIndex :
+                com.example.eyeandroidproject.Utils.VoiceCommands.itemIndex(cmd);
+        if (i < 0 || i >= count) return false;
+        if ("fault".equals(currentType)) onFaultClick(faultItems.get(i));
+        else onStepClick(stepItems.get(i));
+        return true;
+    }
 }
-
-
-
-

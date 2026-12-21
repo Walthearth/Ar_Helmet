@@ -212,5 +212,12 @@ public class ManualActivity extends BaseVoiceActivity {
             this.category = category;
         }
     }
-}
 
+    @Override protected boolean handleExtraCommand(String cmd) {
+        if ("搜索".equals(cmd)) return press(searchButton);
+        int i = com.example.eyeandroidproject.Utils.VoiceCommands.itemIndex(cmd);
+        if ("查看详情".equals(cmd) && manualsContainer.getChildCount() == 1) i=0;
+        return i >= 0 && i < manualsContainer.getChildCount() &&
+                pressNamed(manualsContainer.getChildAt(i), "查看详情");
+    }
+}

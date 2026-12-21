@@ -7,10 +7,8 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -20,7 +18,7 @@ import com.example.eyeandroidproject.API.RetrofitClient;
 import com.example.eyeandroidproject.API.UserApiService;
 import com.example.eyeandroidproject.Manager.CabinetUpdateRequest;
 import com.example.eyeandroidproject.Manager.UserInfoManager;
-import com.example.eyeandroidproject.PatroExamine.CheckActivityBase;
+import com.example.eyeandroidproject.PatroExamine.PatrolHub;
 import com.example.eyeandroidproject.PatroExamine.ManualListActivity;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -32,7 +30,26 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-public class HomeActivity extends AppCompatActivity {
+public class HomeActivity extends BaseVoiceActivity {
+
+    @Override
+    protected void handleVoiceCommand(String command) {
+        if (!hasWindowFocus() || isFinishing()) return;
+        int target;
+        switch (normalizeVoiceCommand(command)) {
+            case "任务巡检":
+            case "列控巡检": target = R.id.ctcs_inspection; break;
+            case "远程协作":
+            case "远程指导": target = R.id.ctcs_nav; break;
+            case "巡检记录": target = R.id.ctcs_records; break;
+            case "指导书":
+            case "作业指导书": target = R.id.ctcs_manual; break;
+            case "退出登录": target = R.id.logoutButton; break;
+            default: return;
+        }
+        View button = findViewById(target);
+        if (button.isEnabled()) button.performClick();
+    }
 
     // 旋钮（DPAD）导航：焦点视图列表与当前焦点索引
     private View[] focusableViews;
@@ -53,7 +70,7 @@ public class HomeActivity extends AppCompatActivity {
         findViewById(R.id.ctcs_inspection).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Intent intent = new Intent(HomeActivity.this, CheckActivityBase.class);
+                Intent intent = new Intent(HomeActivity.this, PatrolHub.class).putExtra("mode", "tasks");
                 startActivity(intent);
             }
         });
@@ -80,17 +97,16 @@ public class HomeActivity extends AppCompatActivity {
         findViewById(R.id.ctcs_manual).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Intent intent = new Intent(HomeActivity.this, ManualListActivity.class);
+                Intent intent = new Intent(HomeActivity.this, PatrolHub.class).putExtra("mode", "manual");
                 startActivity(intent);
             }
         });
 
         // 退出登录按钮跳转
         findViewById(R.id.logoutButton).setOnClickListener(v -> {
-            v.setActivated(true);
-            v.postDelayed(() -> v.setActivated(false),
-                    getResources().getInteger(R.integer.action_button_feedback_ms));
-            loginOut();
+            if (isFinishing()) return;
+            v.setEnabled(false);
+            logout();
         });
 
         // 旋钮（DPAD）导航：焦点顺序为 列控巡检 -> 远程协作 -> 巡检记录 -> 列控指导书 -> 退出登录
@@ -215,75 +231,42 @@ public class HomeActivity extends AppCompatActivity {
         focusableViews[focusIndex].requestFocus();
     }
 
-    private void showToast(String message) {
-        runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_SHORT).show());
+    private void logout() {
+        UserInfoManager userInfo = new UserInfoManager(this);
+        String token = userInfo.getToken();
+        userInfo.clearUserInfo();
+
+        // 立即结束当前任务栈，退出请求的结果不再触发页面跳转。
+        Intent login = new Intent(this, LoginActivity.class);
+        login.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(login);
+        finish();
+
+        if (token != null && !token.trim().isEmpty()) {
+            sendLogoutRequest(token);
+        }
     }
 
-    //退出登录方法
-    private void loginOut(){
-        UserInfoManager userInfoManager = new UserInfoManager(this);
-        String token = userInfoManager.getToken();
-        sendLogoutRequest(token);
-        userInfoManager.clearUserInfo();
-        refreshUserInfo(userInfoManager);
-    }
-
-    private void sendLogoutRequest(String token) {
-        if(token == null || token.isEmpty()){
-            Log.e("CheckActivity", "Token为空，无法发送请求");
-            runOnUiThread(new Runnable() {
+    private static void sendLogoutRequest(String token) {
+        try {
+            UserApiService api = RetrofitClient.getClient().create(UserApiService.class);
+            api.logout(token).enqueue(new Callback<ResponseBody>() {
                 @Override
-                public void run() {
-                    Toast.makeText(HomeActivity.this, "用户未登录，请先登录", Toast.LENGTH_SHORT).show();
+                public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
+                    ResponseBody body = response.isSuccessful() ? response.body() : response.errorBody();
+                    if (body != null) body.close();
+                    if (!response.isSuccessful()) {
+                        Log.w("HomeActivity", "退出请求未成功，HTTP " + response.code());
+                    }
+                }
+
+                @Override
+                public void onFailure(Call<ResponseBody> call, Throwable t) {
+                    Log.w("HomeActivity", "已在本机退出，未收到服务器确认");
                 }
             });
-            return;
+        } catch (RuntimeException e) {
+            Log.w("HomeActivity", "已在本机退出，未能发出退出请求", e);
         }
-        //创建API服务
-        UserApiService userApiService = RetrofitClient.getClient().create(UserApiService.class);
-        Call<ResponseBody> call = userApiService.logout(token);
-        //执行网络请求
-        call.enqueue(new Callback<ResponseBody>(){
-            @Override
-            public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
-                if(response.isSuccessful()){
-                    Log.i("HomeActivity", "退出成功");
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            Toast.makeText(HomeActivity.this, "退出登录成功", Toast.LENGTH_SHORT).show();
-                            // 跳转到登录界面，清除Activity栈
-                            try {
-                                Intent intent = new Intent(HomeActivity.this, LoginActivity.class);
-                                intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-                                startActivity(intent);
-                                finish();
-                            } catch (Exception e) {
-                                Log.e("HomeActivity", "退出登录失败", e);
-                                showToast("退出登录失败");
-                            }
-                        }
-                    });
-                } else {
-                    Log.e("HomeActivity", "退出登录失败败，状态码: " + response.code());
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            Toast.makeText(HomeActivity.this, "退出登录失败，请重试", Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                }
-            }
-            @Override
-            public void onFailure(Call<ResponseBody> call, Throwable t) {
-                Log.e("CheckActivityBase", "网络请求失败: " + t.getMessage());
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        Toast.makeText(HomeActivity.this, "网络连接失败，请检查网络", Toast.LENGTH_SHORT).show();
-                    }
-                });
-            }
-        });
     }
 }

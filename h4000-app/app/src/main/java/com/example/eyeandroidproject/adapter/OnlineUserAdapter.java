@@ -119,4 +119,13 @@ public class OnlineUserAdapter extends RecyclerView.Adapter<OnlineUserAdapter.Vi
         }
     }
 
+
+    /** Use the same ordering and availability rule as the list. Never pick a user implicitly. */
+    public boolean callAt(int index) {
+        if (index < 0 || index >= users.size() || callClickListener == null) return false;
+        OnlineUser user = users.get(index);
+        if (!"IDLE".equals(user.getCallStatus())) return false;
+        callClickListener.onCallClick(user);
+        return true;
+    }
 }

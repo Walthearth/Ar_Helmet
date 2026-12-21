@@ -36,7 +36,7 @@ const pages: Record<string, string[]> = {
     '数据看板',
   ],
   '/admin/guide': [
-    '列控指导',
+    '作业指导书',
     '选择作业类型，逐项查看检查步骤与设备示例。',
     '/common/AIChart',
     '询问 AI 助手',
@@ -45,7 +45,7 @@ const pages: Record<string, string[]> = {
     '远程协助',
     '选择在线的现场终端，发起视频通话。',
     '/admin/guide',
-    '查看作业指导',
+    '查看作业指导书',
   ],
   '/admin/user-manager': ['用户管理', '管理平台账号与人员角色。'],
   '/admin/video-call': [
