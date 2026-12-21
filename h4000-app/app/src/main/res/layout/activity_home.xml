@@ -107,7 +107,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <!-- 列控巡检模块 -->
+        <!-- 任务巡检模块 -->
         <androidx.cardview.widget.CardView
             android:id="@+id/ctcs_inspection"
             android:layout_width="0dp"
@@ -131,12 +131,12 @@
                     <ImageView
                         style="@style/HomeFeatureIcon"
                         android:src="@drawable/ic_inspection"
-                        android:contentDescription="列控巡检"
+                        android:contentDescription="任务巡检"
                         app:tint="#FF6D00" />
 
                     <androidx.appcompat.widget.AppCompatTextView
                         style="@style/HomeFeatureTitle"
-                        android:text="列控巡检"/>
+                        android:text="任务巡检"/>
 
                     <androidx.appcompat.widget.AppCompatTextView
                         style="@style/HomeFeatureDescription"
@@ -220,7 +220,7 @@
             </androidx.constraintlayout.widget.ConstraintLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- 列控指导书模块 -->
+        <!-- 作业指导书模块 -->
         <androidx.cardview.widget.CardView
             android:id="@+id/ctcs_manual"
             android:layout_width="0dp"
@@ -244,12 +244,12 @@
                     <ImageView
                         style="@style/HomeFeatureIcon"
                         android:src="@drawable/ic_manual"
-                        android:contentDescription="列控指导书"
+                        android:contentDescription="作业指导书"
                         app:tint="#FF6D00" />
 
                     <androidx.appcompat.widget.AppCompatTextView
                         style="@style/HomeFeatureTitle"
-                        android:text="列控指导书"/>
+                        android:text="作业指导书"/>
 
                     <androidx.appcompat.widget.AppCompatTextView
                         style="@style/HomeFeatureDescription"

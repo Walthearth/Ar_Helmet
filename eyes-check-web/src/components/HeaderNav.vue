@@ -94,8 +94,8 @@ const items = [
   {
     key: '/admin/guide',
     icon: () => h(PictureOutlined),
-    label: '列控指导',
-    title: '列控指导',
+    label: '作业指导书',
+    title: '作业指导书',
   },
   {
     key: '/admin/devices',

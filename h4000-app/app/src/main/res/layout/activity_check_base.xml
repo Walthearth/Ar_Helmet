@@ -243,6 +243,17 @@
                     android:text="通话"
                     android:textSize="@dimen/inspection_navigation_text"
                     android:layout_marginRight="0dp"/>
+            <Button
+                    android:id="@+id/switchFlow"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="0dp"
+                    android:minHeight="@dimen/inspection_navigation_min_height"
+                    android:text="切换"
+                    android:textColor="#72E8FF"
+                    android:textSize="@dimen/inspection_navigation_text"
+                    android:visibility="gone"/>
             </LinearLayout>
 
             <ScrollView
@@ -258,7 +269,7 @@
                     android:id="@+id/inspectionQuestionContent"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
+                    android:gravity="top"
                     android:orientation="vertical"
                     android:paddingTop="@dimen/inspection_content_padding"
                     android:paddingBottom="@dimen/inspection_content_padding">

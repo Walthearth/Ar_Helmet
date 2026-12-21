@@ -50,6 +50,8 @@
             android:screenOrientation="landscape"
             android:exported="false" />
         <activity
+            android:name=".PatroExamine.PatrolHub" android:screenOrientation="landscape" android:exported="false"/>
+        <activity
             android:name=".PatroExamine.CheckActivityBase"
             android:exported="false" />
         <activity
