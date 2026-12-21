@@ -62,6 +62,7 @@ uploads/
 *.sql
 *.sql.gz
 !/db_schema/init-local.sql
+!/train_operate/src/main/resources/patrol-schema.sql
 !/db_schema/migrations/*.sql
 *.zip
 *.7z

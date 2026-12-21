@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="login_logo_size">76dp</dimen>
+    <dimen name="login_title_text">56sp</dimen>
+    <dimen name="login_subtitle_text">36sp</dimen>
+    <dimen name="login_input_text">34sp</dimen>
+    <dimen name="login_label_text">23sp</dimen>
+    <dimen name="login_input_height">82dp</dimen>
+    <dimen name="login_button_height">78dp</dimen>
+    <dimen name="login_button_text">42sp</dimen>
+    <dimen name="login_footer_text">22sp</dimen>
+    <dimen name="login_row_gap">16dp</dimen>
+    <dimen name="login_button_gap">20dp</dimen>
+    <dimen name="login_icon_padding">12dp</dimen>
+    <dimen name="login_icon_size">68dp</dimen>
+
+    <style name="LoginPanel">
+        <item name="android:layout_width">968dp</item>
+    </style>
+</resources>

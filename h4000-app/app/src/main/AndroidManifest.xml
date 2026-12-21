@@ -46,6 +46,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.EyeAndroidProject">
         <activity
+            android:name=".PatroExamine.OpticalCalibrationActivity"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+        <activity
+            android:name=".PatroExamine.PatrolHub" android:screenOrientation="landscape" android:exported="false"/>
+        <activity
             android:name=".PatroExamine.CheckActivityBase"
             android:exported="false" />
         <activity

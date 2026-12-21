@@ -64,7 +64,7 @@ import {
 } from '@ant-design/icons-vue'
 const tools = [
   {
-    name: '列控指导',
+    name: '作业指导书',
     desc: '查看作业指导书，核对设备检查步骤。',
     url: '/admin/guide',
     icon: ReadOutlined,

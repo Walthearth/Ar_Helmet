@@ -36,6 +36,7 @@ public class VoiceRecognitionHelper implements EventListener {
 
     /** 预定义语音指令，用于热词上传 */
     private static final String[] COMMAND_WORDS = {
+            "切换流程","列控巡检","车辆巡检","日常巡检","确认切换","开始巡检","重新同步","取消切换",
             "正常", "异常", "下一步", "上一步", "返回",
             "拍照", "确认", "提交", "首页", "指导书", "备注", "通话", "登录"
     };

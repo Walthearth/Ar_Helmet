@@ -24,7 +24,7 @@ const authStore = useAuthStore(),
   open = ref(false)
 watch(router.currentRoute, () => (open.value = false))
 const links = [
-  ['/admin/guide', '列控指导'],
+  ['/admin/guide', '作业指导书'],
   ['/common/AIChart', 'AI 列控助手'],
   ['/admin/devices', '远程协助'],
   ['/admin/record', '巡检记录'],

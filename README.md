@@ -22,7 +22,7 @@
 
 1. **建立连接**。电脑打开 [网页端](http://localhost:5173/)，管理员登录后进入「远程协助」。眼镜登录现场账号，在首页确认用户名和权限。
 2. **开始巡检**。进入「列控巡检」，从机柜检修第一题开始。选择「正常」，切到下一题，选一次「异常」以便后续复核。
-3. **演示识别**。按「识别」，让水瓶或手机进入镜头，观察左侧检测框与右侧题目。关闭识别后再演示语音「下一步」「上一步」。
+3. **演示识别**。先按 [九点标定指南](h4000-app/README.md#h4000-实景标定) 完成标定，再按「识别」，让同距离的水瓶或手机进入视野，观察实景框与右侧题目。关闭识别后再演示语音「下一步」「上一步」。
 4. **留存证据**。打开相机，拍照并确认，等待上传成功。再打开语音备注，确认识别文字。每组提交前核对本组照片与备注。
 5. **发起协作**。从巡检页进入通话，选择在线网页账号。网页接听后画一个箭头，确认眼镜端能看到标注。挂断后返回巡检。
 6. **完成并复核**。逐组预览、确认，完成全部 5 组 27 题。最后一组确认提交后，先在眼镜端查「巡检记录」，再到网页端按用户和时间查详情，核对异常、照片并导出 Excel。
@@ -282,7 +282,7 @@ H4000 语音指令经过 [VoiceRecognitionHelper](h4000-app/app/src/main/java/co
 | 通话、呼叫 | 打开远程协作 | 选定在线用户后发起呼叫 |
 | 确认、提交、完成 | 执行当前可用的确认动作 | 核对当前焦点及最后一组提示 |
 
-**增加指令**时先检查 `VoiceRecognitionHelper` 的短语筛选，再在页面的 `handleExtraCommand()` 分发到现有按钮处理函数。把有重叠的短语按具体程度排序，回归测试否定词、同音词、重复回调和连续两次指令。当前「识别」按钮通过 `patrolRecognitionButton` 触发，巡检语音分支未单列「识别」。
+**增加指令**时先检查 `VoiceRecognitionHelper` 的短语筛选，再在页面的 `handleExtraCommand()` 分发到现有按钮处理函数。把有重叠的短语按具体程度排序，回归测试否定词、同音词、重复回调和连续两次指令。单题页增加了「识别」「视野标定」「近距离」「标准距离」「远距离」的命令分支。三个距离分别为 60、100、200 cm。相机占用期间用旋钮操作。
 
 **调整连续识别**时查看 `DNN_END_SILENCE_MS`（450 ms）、`DNN_RESTART_INTERVAL_MS`（700 ms）、`ASR_EXIT_SETTLE_MS`（120 ms）和 `COMMAND_RECORDING_LIMIT_MS`（2200 ms）。这些参数分属不同阶段。先对照 ASR 结束和退出事件，再逐项调节。相机预览期间 `canStartVoiceRecognition()` 会阻止启动语音，关闭后再测恢复。
 
@@ -296,9 +296,9 @@ H4000 语音指令经过 [VoiceRecognitionHelper](h4000-app/app/src/main/java/co
 | --- | --- | --- |
 | 操作入口 | 巡检页「识别 / 关闭识别」 | 通话画布「开启 AI 目标识别」 |
 | 模型目录 | `h4000-app/app/src/main/assets/` | `eyes-check-web/public/ai/` |
-| 取帧 | [PatrolRecognitionPreview](h4000-app/app/src/main/java/com/example/eyeandroidproject/PatroExamine/PatrolRecognitionPreview.java) 从 CameraX 的 PreviewView 获取已旋转、裁剪的画面 | [AnnotationCanvas.vue](eyes-check-web/src/components/AnnotationCanvas.vue) 从远程视频取帧，经 `ObjectDetectionService.ts` 交给 Worker |
+| 取帧 | [PatrolRecognitionPreview](h4000-app/app/src/main/java/com/example/eyeandroidproject/PatroExamine/PatrolRecognitionPreview.java) 使用 CameraX ImageAnalysis 读取校正方向后的帧，不显示预览 | [AnnotationCanvas.vue](eyes-check-web/src/components/AnnotationCanvas.vue) 从远程视频取帧，经 `ObjectDetectionService.ts` 交给 Worker |
 | 推理 | [PatrolObjectDetector](h4000-app/app/src/main/java/com/example/eyeandroidproject/PatroExamine/PatrolObjectDetector.java) 使用 ONNX Runtime Android | [aiWorker.ts](eyes-check-web/src/workers/aiWorker.ts) 使用 ONNX Runtime Web 和 `public/ai/ort/` 下的 WASM |
-| 结果 | 叠加到相机画面。每 750 ms 尝试取帧，忙时跳过，旧框约 2 秒过期 | 浏览器画框，经 `annotation` 消息和 `ai-detection` 动作发往眼镜。发送最小间隔 500 ms |
+| 结果 | 标定前仅报数量，标定后映射到全屏。推理间隔至少 180 ms，分析开始 800 ms 后过期，快速转动时隐藏框 | 浏览器画框，经 `annotation` 消息和 `ai-detection` 动作发往眼镜。发送最小间隔 500 ms |
 | 调整位置 | 取帧和框样式改 Preview，解码与类别改 Detector | 检测改 Worker，显示改 Canvas，同步改 `VideoCall.vue` 和眼镜 `CallActivity.java` |
 
 ### 更换识别模型
@@ -409,7 +409,7 @@ H4000 语音指令经过 [VoiceRecognitionHelper](h4000-app/app/src/main/java/co
 | 设备可见却无法接通 | 检查网页是否停留在设备列表，WebSocket 是否升级成功 | 先看双方是否收到呼叫与接听，再查麦克风、相机权限、媒体占用和 ICE 状态 |
 | 拍照失败或照片不显示 | 区分上传请求失败、组提交失败和图片 GET 失败 | 检查 413、4 MB 限制、文件夹写权限、`photo_url` 及 URL 前缀 |
 | 巡检记录缺失 | 按当前用户查 `tb_experiment`，检查 `is_delete` 和时间条件 | 沿 `previous_task_id` 逆向核对五组。眼镜从 `InspectionRecordsActivity` 到 `ModuleRecordsActivity` 读取个人任务 |
-| 识别没有框 | 用已映射物体测试。确认当前是巡检识别还是网页通话识别 | 眼镜看 `PatrolRecognition`，网页查模型和 WASM 请求、Worker 错误和类别映射 |
+| 识别没有框 | 巡检模式先完成视野标定并保持头部稳定。用手机等已映射物体测试 | 眼镜看 `PatrolRecognition`，网页查模型和 WASM 请求、Worker 错误和类别映射 |
 | 改动后没有生效 | 对照运行中的 APK、浏览器静态资源、JAR 路径 | 检查是否只改了数据库参考副本或只在源码目录生成了新包 |
 
 ### 开发检查
