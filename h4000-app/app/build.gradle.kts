@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+}
+
+// Keep per-project ASR settings outside version control, including for offline builds.
+val localAsr = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
 }
 
 android {
@@ -13,7 +21,9 @@ android {
 
     defaultConfig {
         for (key in listOf("BAIDU_ASR_APP_ID", "BAIDU_ASR_API_KEY", "BAIDU_ASR_SECRET_KEY")) {
-            val value = providers.gradleProperty(key).orElse(providers.environmentVariable(key)).orElse("").get()
+            val value = providers.gradleProperty(key).orElse(providers.environmentVariable(key))
+                .orNull?.trim()?.takeIf { it.isNotEmpty() } ?: localAsr.getProperty(key, "").trim()
+            if (value.isBlank()) logger.warn("H4000 voice recognition disabled: missing $key")
             manifestPlaceholders[key] = value
             val quoted = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
             buildConfigField("String", key, quoted)

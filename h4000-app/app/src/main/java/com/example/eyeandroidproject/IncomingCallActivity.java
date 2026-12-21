@@ -7,7 +7,7 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-public class IncomingCallActivity extends AppCompatActivity {
+public class IncomingCallActivity extends BaseVoiceActivity {
 
     public static final String RESULT_ANSWER = "answer";
     public static final String RESULT_REJECT = "reject";
@@ -63,5 +63,10 @@ public class IncomingCallActivity extends AppCompatActivity {
         // 防止用户通过返回键关闭来电界面
         // 可选：也可以调用 handleReject()
     }
-}
 
+    @Override protected boolean handleExtraCommand(String cmd) {
+        if ("接听".equals(cmd)) return press(btnAnswer);
+        if ("拒绝".equals(cmd)) return press(btnReject);
+        return false;
+    }
+}

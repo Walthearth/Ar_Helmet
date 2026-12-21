@@ -19,6 +19,8 @@ public class MainApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // The bound speech process must not start a second UDP discovery listener.
+        if (android.os.Build.VERSION.SDK_INT >= 28 && getProcessName().endsWith(":camera_voice")) return;
         ServerAddressStore.init(this);
         WifiManager wifiManager = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
         if (wifiManager != null) {

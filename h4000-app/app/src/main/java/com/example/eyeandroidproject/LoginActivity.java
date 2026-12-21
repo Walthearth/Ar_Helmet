@@ -45,6 +45,12 @@ public class LoginActivity extends BaseVoiceActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_login);
+        if (savedInstanceState == null && com.example.eyeandroidproject.constants.BuildVoiceConfig.isConfigured()
+                && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED
+                && !shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 704);
+        }
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
@@ -133,10 +139,22 @@ public class LoginActivity extends BaseVoiceActivity {
     @Override
     protected void handleVoiceCommand(String command) {
         String normalized = normalizeVoiceCommand(command);
-        if (!hasWindowFocus() || isFinishing()
-                || (!"登录".equals(normalized) && !"登陆".equals(normalized))) {
+        if (!hasWindowFocus() || isFinishing()) return;
+        if ("显示密码".equals(normalized) || "隐藏密码".equals(normalized)) {
+            TextInputEditText password = findViewById(R.id.password);
+            boolean hidden = password.getTransformationMethod() instanceof android.text.method.PasswordTransformationMethod;
+            if (hidden == "显示密码".equals(normalized)) {
+                android.view.ViewParent parent = password.getParent();
+                while (parent instanceof View && !(parent instanceof com.google.android.material.textfield.TextInputLayout)) {
+                    parent = parent.getParent();
+                }
+                if (parent instanceof View) {
+                    press(((View)parent).findViewById(com.google.android.material.R.id.text_input_end_icon));
+                }
+            }
             return;
         }
+        if (!"登录".equals(normalized) && !"登陆".equals(normalized)) return;
         View loginButton = findViewById(R.id.loginButton);
         if (loginButton.isEnabled()) {
             Log.i("LoginVoice", "已触发登录口令");

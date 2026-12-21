@@ -1,343 +1,343 @@
 <template>
   <main class="books">
     <header>
-      <h2>{{ legacy ? '原列控图文指导书' : book?.name || '巡检流程' }}</h2>
-      <a-button :disabled="busy || storageFailed" @click="legacy = !legacy">{{
-        legacy ? '返回巡检流程' : '原列控图文指导书'
-      }}</a-button>
+      <h2>{{ book?.name || '巡检流程' }}</h2>
     </header>
-    <LegacyGuide v-if="legacy" />
-    <template v-else>
-      <a-alert v-if="error" type="error" :message="error" show-icon>
-        <template #action><a-button :loading="busy" @click="load">重试</a-button></template>
-      </a-alert>
-      <a-spin v-if="!book && !error" />
-      <template v-if="book && step">
-        <section class="panel">
-          <header>
-            <a-space wrap size="middle">
-              <label for="flow">巡检流程</label>
-              <select id="flow" v-model="category" :disabled="busy || storageFailed">
-                <option value="ctcs">列控巡检</option>
-                <option value="bogie">货车转向架</option>
-              </select>
-              <a-radio-group
-                v-if="category === 'ctcs'"
-                v-model:value="rail"
-                :disabled="busy || storageFailed"
-                button-style="solid"
-              >
-                <a-radio-button value="ctcs">集中检修任务</a-radio-button>
-                <a-radio-button value="daily">日常巡检任务</a-radio-button>
-              </a-radio-group>
-              <a-tag color="blue"
-                >已发布 {{ version(book.version) }} · {{ book.q.length }} 项</a-tag
-              >
-            </a-space>
-            <a-space wrap>
-              <a-button @click="openPreview(editing)" :disabled="busy">H4000 预览</a-button>
-              <a-button
-                v-if="canEdit && !editing"
-                type="primary"
-                :disabled="busy || !compatible"
-                @click="startEdit"
-              >
-                {{ draft ? '继续编辑' : '编辑流程' }}
-              </a-button>
-              <template v-if="editing">
-                <a-button :disabled="busy || storageFailed" @click="finishEdit">退出编辑</a-button>
-                <a-button :disabled="busy" @click="save(true)">保存草稿</a-button>
-                <a-button
-                  type="primary"
-                  :disabled="busy || stale || !diff.total || !!error"
-                  @click="review"
-                  >发布并同步</a-button
-                >
-              </template>
-            </a-space>
-          </header>
-          <div class="status">
-            <span
-              >本站默认　<b>{{ books.find((b) => b.id === defaultId)?.name }}</b></span
+    <a-alert v-if="error" type="error" :message="error" show-icon>
+      <template #action><a-button :loading="busy" @click="load">重试</a-button></template>
+    </a-alert>
+    <a-spin v-if="!book && !error" />
+    <template v-if="book && step">
+      <section class="panel">
+        <header>
+          <a-space wrap size="middle">
+            <label for="flow">巡检流程</label>
+            <select id="flow" v-model="category" :disabled="busy || storageFailed">
+              <option value="ctcs">列控巡检</option>
+              <option value="bogie">货车转向架</option>
+            </select>
+            <a-radio-group
+              v-if="category === 'ctcs'"
+              v-model:value="rail"
+              :disabled="busy || storageFailed"
+              button-style="solid"
             >
-            <span>{{
-              notice || '切换仅供查看。发布后，新任务同步使用新版，进行中的任务保留原版本。'
-            }}</span>
+              <a-radio-button value="ctcs">集中检修任务</a-radio-button>
+              <a-radio-button value="daily">日常巡检任务</a-radio-button>
+            </a-radio-group>
+            <a-tag color="blue">已发布 {{ version(book.version) }} · {{ book.q.length }} 项</a-tag>
+          </a-space>
+          <a-space wrap>
+            <a-button @click="openPreview(editing)" :disabled="busy">H4000 预览</a-button>
             <a-button
               v-if="canEdit && !editing"
-              :disabled="busy || defaultId === id"
-              @click="confirmDefault = true"
-              >{{ defaultId === id ? '已是默认流程' : '设为默认流程' }}</a-button
+              type="primary"
+              :disabled="busy || !compatible"
+              @click="startEdit"
             >
-          </div>
-        </section>
-        <a-alert
-          v-if="canEdit && !compatible"
-          type="warning"
-          message="后端尚未升级，当前仅可查看。请更新并重启本地后端。"
-        />
-        <a-alert
-          v-if="storageFailed"
-          type="error"
-          show-icon
-          message="本机保存失败，请检查浏览器存储空间。离开前请重试保存或导出草稿。"
-        >
-          <template #action><a-button @click="download">导出草稿</a-button></template>
-        </a-alert>
-        <a-alert
-          v-if="stale"
-          type="warning"
-          show-icon
-          :message="
-            '草稿基于 ' +
-            version(draft.base.version) +
-            '，服务器已更新。请对照新版，导出旧草稿后从新版重新编辑。'
-          "
-        >
-          <template #action
-            ><a-space wrap>
-              <a-button @click="openPreview(false)">查看新版</a-button>
-              <a-button @click="download">导出草稿</a-button>
-              <a-button @click="resetDialog = true">从新版重编</a-button>
-            </a-space></template
-          >
-        </a-alert>
-        <a-alert
-          v-if="oldDrafts.length && !draft"
-          type="info"
-          message="发现旧版单题草稿。仅可导入基于当前版本的内容，其他草稿可下载核对。"
-        >
-          <template #action
-            ><a-space>
-              <a-button @click="downloadOld">下载旧草稿</a-button>
-              <a-button :disabled="!importable.length" @click="importOld"
-                >导入 {{ importable.length }} 项</a-button
-              >
-            </a-space></template
-          >
-        </a-alert>
-        <div v-if="draft && !editing" class="draft-note">
-          有本机草稿，当前显示已发布版本。点击「继续编辑」查看草稿。
-        </div>
-        <div class="layout">
-          <aside class="panel">
-            <header>
-              <h3>步骤目录</h3>
-              <span class="muted"
-                >{{ groups.filter((g) => g.items.length).length }} 组 · {{ rows.length }} 项</span
-              >
-            </header>
-            <template v-for="(group, n) in groups" :key="group.name">
-              <div class="group-line">
-                <button
-                  class="group"
-                  :disabled="!group.items.length"
-                  :aria-expanded="step.g === group.name"
-                  @click="select(group.items[0].x.stepId, group.items[0].i)"
-                >
-                  <span>{{ n + 1 }}</span
-                  ><span>{{ group.name }}</span
-                  ><span class="count">{{ group.items.length }} 项</span>
-                </button>
-                <button
-                  v-if="editing"
-                  class="append"
-                  :disabled="busy"
-                  :title="'追加到' + group.name"
-                  :aria-label="'追加到' + group.name"
-                  @click="append(group.name)"
-                >
-                  ＋
-                </button>
-              </div>
-              <template v-if="step.g === group.name">
-                <button
-                  v-for="{ x, i } in group.items"
-                  :key="x.stepId || i"
-                  class="step"
-                  :aria-current="i === position ? 'step' : undefined"
-                  @click="select(x.stepId, i)"
-                >
-                  <span>{{ i + 1 }}</span
-                  ><span>{{ x.title || '未命名步骤' }}</span>
-                  <small v-if="editing && badges.has(x.stepId)">{{ badges.get(x.stepId) }}</small>
-                </button>
-              </template>
-            </template>
-          </aside>
-          <article class="panel">
+              {{ draft ? '继续编辑' : '编辑流程' }}
+            </a-button>
             <template v-if="editing">
-              <header>
-                <a-space wrap
-                  ><a-tag color="orange">本机草稿 · {{ rows.length }} 项</a-tag
-                  ><span class="muted">{{ diff.summary }}</span></a-space
-                >
-                <a-space>
-                  <a-button :disabled="busy || !undoStack.length" @click="undo">撤销</a-button>
-                  <a-button danger type="link" :disabled="busy" @click="resetDialog = true"
-                    >放弃草稿</a-button
-                  >
-                </a-space>
-              </header>
-              <header class="tools">
-                <b>{{ step.g }} · 第 {{ position + 1 }} 项</b>
-                <a-space wrap size="small">
-                  <a-button :disabled="busy" @click="insert(position + 1, newStep(step.g))"
-                    >在下方新增</a-button
-                  >
-                  <a-button :disabled="busy" @click="insert(position + 1, newStep(step.g, step))"
-                    >复制</a-button
-                  >
-                  <a-button :disabled="busy || rows[position - 1]?.g !== step.g" @click="move(-1)"
-                    >上移</a-button
-                  >
-                  <a-button :disabled="busy || rows[position + 1]?.g !== step.g" @click="move(1)"
-                    >下移</a-button
-                  >
-                  <a-button danger :disabled="busy || rows.length === 1" @click="deleting = true"
-                    >删除</a-button
-                  >
-                </a-space>
-              </header>
-              <div class="form" :key="step.stepId">
-                <label
-                  >步骤名称<a-input
-                    ref="nameInput"
-                    v-model:value="step.title"
-                    :maxlength="40"
-                    placeholder="填写目录名称"
-                    :disabled="busy"
-                    @focus="beginText"
-                    @blur="endText"
-                /></label>
-                <label
-                  >巡检题目<a-textarea
-                    v-model:value="step.q"
-                    :maxlength="200"
-                    :auto-size="{ minRows: 1, maxRows: 5 }"
-                    placeholder="H4000 将显示并朗读此题"
-                    :disabled="busy"
-                    @focus="beginText"
-                    @blur="endText"
-                /></label>
-                <label v-for="(name, i) in labels" :key="name"
-                  >{{ name }}
-                  <a-textarea
-                    v-model:value="step.guide[i]"
-                    :maxlength="400"
-                    :auto-size="{ minRows: 2, maxRows: 7 }"
-                    :placeholder="'填写' + name"
-                    :disabled="busy"
-                    @focus="beginText"
-                    @blur="endText"
-                  />
-                </label>
-              </div>
-              <div class="muted">
-                草稿自动保存在此浏览器。全部六项必填，发布后眼镜联网刷新可获取新版。
-              </div>
-            </template>
-            <template v-else>
-              <header>
-                <b>{{ step.g }} · 第 {{ position + 1 }} 项 · {{ step.title }}</b>
-                <a-button @click="openPreview(false)">预览此题</a-button>
-              </header>
-              <h2 class="question">{{ step.q }}</h2>
-              <div v-for="(name, i) in labels" :key="name" class="field">
-                <b>{{ name }}</b
-                ><span>{{ step.guide[i] }}</span>
-              </div>
-              <a-alert
-                type="info"
-                message="模板用于演示与复核，实际检修标准和适用范围以车间批准的作业卡为准。"
-              />
-            </template>
-            <header class="nav">
-              <a-button
-                :disabled="!position"
-                @click="select(rows[position - 1].stepId, position - 1)"
-                >上一步</a-button
-              >
-              <span>第 {{ position + 1 }} / {{ rows.length }} 项</span>
+              <a-button :disabled="busy || storageFailed" @click="finishEdit">退出编辑</a-button>
+              <a-button :disabled="busy" @click="save(true)">保存草稿</a-button>
               <a-button
                 type="primary"
-                :disabled="position === rows.length - 1"
-                @click="select(rows[position + 1].stepId, position + 1)"
-                >下一步</a-button
+                :disabled="busy || stale || !diff.total || !!error"
+                @click="review"
+                >发布并同步</a-button
               >
-            </header>
-          </article>
+            </template>
+          </a-space>
+        </header>
+        <div class="status">
+          <span
+            >本站默认　<b>{{ books.find((b) => b.id === defaultId)?.name }}</b></span
+          >
+          <span>{{
+            notice || '切换仅供查看。发布后，新任务同步使用新版，进行中的任务保留原版本。'
+          }}</span>
+          <a-button
+            v-if="canEdit && !editing"
+            :disabled="busy || defaultId === id"
+            @click="confirmDefault = true"
+            >{{ defaultId === id ? '已是默认流程' : '设为默认流程' }}</a-button
+          >
         </div>
-        <a-modal
-          v-model:open="deleting"
-          title="删除巡检步骤"
-          ok-text="确认删除"
-          cancel-text="取消"
-          :ok-button-props="{ danger: true }"
-          @ok="remove"
+      </section>
+      <a-alert
+        v-if="canEdit && !compatible"
+        type="warning"
+        message="后端尚未升级，当前仅可查看。请更新并重启本地后端。"
+      />
+      <a-alert
+        v-if="storageFailed"
+        type="error"
+        show-icon
+        message="本机保存失败，请检查浏览器存储空间。离开前请重试保存或导出草稿。"
+      >
+        <template #action><a-button @click="download">导出草稿</a-button></template>
+      </a-alert>
+      <a-alert
+        v-if="stale"
+        type="warning"
+        show-icon
+        :message="
+          '草稿基于 ' +
+          version(draft.base.version) +
+          '，服务器已更新。请对照新版，导出旧草稿后从新版重新编辑。'
+        "
+      >
+        <template #action
+          ><a-space wrap>
+            <a-button @click="openPreview(false)">查看新版</a-button>
+            <a-button @click="download">导出草稿</a-button>
+            <a-button @click="resetDialog = true">从新版重编</a-button>
+          </a-space></template
         >
-          <p>{{ step.g }} · 第 {{ position + 1 }} 项「{{ step.title || '未命名步骤' }}」</p>
-          任务总数将由 {{ rows.length }} 项变为
-          {{ rows.length - 1 }} 项。只修改本机草稿，发布前可撤销。
-        </a-modal>
-        <a-modal
-          v-model:open="resetDialog"
-          title="放弃本机草稿"
-          ok-text="确认放弃"
-          cancel-text="取消"
-          :ok-button-props="{ danger: true }"
-          @ok="reset"
-        >
-          将清除「{{ book.name }}」的本机草稿，恢复到已发布的
-          {{ version(book.version) }}。此操作无法撤销。
-        </a-modal>
-        <a-modal
-          v-model:open="confirmDefault"
-          title="更改本站默认流程"
-          ok-text="确认设为默认"
-          cancel-text="取消"
-          :confirm-loading="busy"
-          @ok="setDefault"
-        >
-          仅影响连接此后端的眼镜新任务。确认设为「{{ book.name }}」？
-        </a-modal>
-        <a-modal
-          v-model:open="publishing"
-          title="确认发布巡检流程"
-          ok-text="确认发布"
-          cancel-text="取消"
-          :confirm-loading="busy"
-          :mask-closable="false"
-          :closable="!busy"
-          :keyboard="!busy"
-          :cancel-button-props="{ disabled: busy }"
-          @ok="publish"
-        >
-          <p>
-            <b>{{ book.name }}</b
-            >　{{ version(book.version) }} → {{ version(book.version + 1) }}　{{ book.q.length }} →
-            {{ rows.length }} 项
-          </p>
-          <p>{{ diff.summary }}</p>
-          <a-alert
-            v-if="empty.length"
-            type="warning"
-            :message="'发布将移除空组「' + empty.join('、') + '」，本页暂不支持重新建组。'"
-          />
-          <div class="diff">
-            <button
-              v-for="e in diff.entries"
-              :key="e.x.stepId"
-              :disabled="busy"
-              @click="jumpToEdit(e.x.stepId)"
+      </a-alert>
+      <a-alert
+        v-if="oldDrafts.length && !draft"
+        type="info"
+        message="发现旧版单题草稿。仅可导入基于当前版本的内容，其他草稿可下载核对。"
+      >
+        <template #action
+          ><a-space>
+            <a-button @click="downloadOld">下载旧草稿</a-button>
+            <a-button :disabled="!importable.length" @click="importOld"
+              >导入 {{ importable.length }} 项</a-button
             >
-              {{ e.tags.join('、') }} · {{ e.x.g }} · 第 {{ e.i + 1 }} 项　{{ e.x.title }}
-            </button>
-            <p v-for="x in diff.removed" :key="x.stepId">删除 · {{ x.g }} · {{ x.title }}</p>
-          </div>
-          <p>新任务同步后生效，进行中的任务和历史记录保持原版本。</p>
-        </a-modal>
-        <a-drawer v-model:open="preview" title="H4000 预览" width="min(520px,100vw)">
+          </a-space></template
+        >
+      </a-alert>
+      <div v-if="draft && !editing" class="draft-note">
+        有本机草稿，当前显示已发布版本。点击「继续编辑」查看草稿。
+      </div>
+      <div class="layout">
+        <aside class="panel">
+          <header>
+            <h3>步骤目录</h3>
+            <span class="muted"
+              >{{ groups.filter((g) => g.items.length).length }} 组 · {{ rows.length }} 项</span
+            >
+          </header>
+          <template v-for="(group, n) in groups" :key="group.name">
+            <div class="group-line">
+              <button
+                class="group"
+                :disabled="!group.items.length"
+                :aria-expanded="step.g === group.name"
+                @click="select(group.items[0].x.stepId, group.items[0].i)"
+              >
+                <span>{{ n + 1 }}</span
+                ><span>{{ group.name }}</span
+                ><span class="count">{{ group.items.length }} 项</span>
+              </button>
+              <button
+                v-if="editing"
+                class="append"
+                :disabled="busy"
+                :title="'追加到' + group.name"
+                :aria-label="'追加到' + group.name"
+                @click="append(group.name)"
+              >
+                ＋
+              </button>
+            </div>
+            <template v-if="step.g === group.name">
+              <button
+                v-for="{ x, i } in group.items"
+                :key="x.stepId || i"
+                class="step"
+                :aria-current="i === position ? 'step' : undefined"
+                @click="select(x.stepId, i)"
+              >
+                <span>{{ i + 1 }}</span
+                ><span>{{ x.title || '未命名步骤' }}</span>
+                <small v-if="editing && badges.has(x.stepId)">{{ badges.get(x.stepId) }}</small>
+              </button>
+            </template>
+          </template>
+        </aside>
+        <article class="panel">
+          <template v-if="editing">
+            <header>
+              <a-space wrap
+                ><a-tag color="orange">本机草稿 · {{ rows.length }} 项</a-tag
+                ><span class="muted">{{ diff.summary }}</span></a-space
+              >
+              <a-space>
+                <a-button :disabled="busy || !undoStack.length" @click="undo">撤销</a-button>
+                <a-button danger type="link" :disabled="busy" @click="resetDialog = true"
+                  >放弃草稿</a-button
+                >
+              </a-space>
+            </header>
+            <header class="tools">
+              <b>{{ step.g }} · 第 {{ position + 1 }} 项</b>
+              <a-space wrap size="small">
+                <a-button :disabled="busy" @click="insert(position + 1, newStep(step.g))"
+                  >在下方新增</a-button
+                >
+                <a-button :disabled="busy" @click="insert(position + 1, newStep(step.g, step))"
+                  >复制</a-button
+                >
+                <a-button :disabled="busy || rows[position - 1]?.g !== step.g" @click="move(-1)"
+                  >上移</a-button
+                >
+                <a-button :disabled="busy || rows[position + 1]?.g !== step.g" @click="move(1)"
+                  >下移</a-button
+                >
+                <a-button danger :disabled="busy || rows.length === 1" @click="deleting = true"
+                  >删除</a-button
+                >
+              </a-space>
+            </header>
+            <div class="form" :key="step.stepId">
+              <label
+                >步骤名称<a-input
+                  ref="nameInput"
+                  v-model:value="step.title"
+                  :maxlength="40"
+                  placeholder="填写目录名称"
+                  :disabled="busy"
+                  @focus="beginText"
+                  @blur="endText"
+              /></label>
+              <label
+                >巡检题目<a-textarea
+                  v-model:value="step.q"
+                  :maxlength="200"
+                  :auto-size="{ minRows: 1, maxRows: 5 }"
+                  placeholder="H4000 将显示并朗读此题"
+                  :disabled="busy"
+                  @focus="beginText"
+                  @blur="endText"
+              /></label>
+              <label v-for="(name, i) in labels" :key="name"
+                >{{ name }}
+                <a-textarea
+                  v-model:value="step.guide[i]"
+                  :maxlength="400"
+                  :auto-size="{ minRows: 2, maxRows: 7 }"
+                  :placeholder="'填写' + name"
+                  :disabled="busy"
+                  @focus="beginText"
+                  @blur="endText"
+                />
+              </label>
+            </div>
+            <div class="muted">
+              草稿自动保存在此浏览器。全部六项必填，发布后眼镜联网刷新可获取新版。
+            </div>
+          </template>
+          <template v-else>
+            <header>
+              <b>{{ step.g }} · 第 {{ position + 1 }} 项 · {{ step.title }}</b>
+              <a-button @click="openPreview(false)">预览此题</a-button>
+            </header>
+            <h2 class="question">{{ step.q }}</h2>
+            <div v-for="(name, i) in labels" :key="name" class="field">
+              <b>{{ name }}</b
+              ><span>{{ step.guide[i] }}</span>
+            </div>
+            <a-alert
+              type="info"
+              message="模板用于演示与复核，实际检修标准和适用范围以车间批准的作业卡为准。"
+            />
+          </template>
+          <header class="nav">
+            <a-button :disabled="!position" @click="select(rows[position - 1].stepId, position - 1)"
+              >上一步</a-button
+            >
+            <span>第 {{ position + 1 }} / {{ rows.length }} 项</span>
+            <a-button
+              type="primary"
+              :disabled="position === rows.length - 1"
+              @click="select(rows[position + 1].stepId, position + 1)"
+              >下一步</a-button
+            >
+          </header>
+        </article>
+      </div>
+      <a-modal
+        v-model:open="deleting"
+        title="删除巡检步骤"
+        ok-text="确认删除"
+        cancel-text="取消"
+        :ok-button-props="{ danger: true }"
+        @ok="remove"
+      >
+        <p>{{ step.g }} · 第 {{ position + 1 }} 项「{{ step.title || '未命名步骤' }}」</p>
+        任务总数将由 {{ rows.length }} 项变为
+        {{ rows.length - 1 }} 项。只修改本机草稿，发布前可撤销。
+      </a-modal>
+      <a-modal
+        v-model:open="resetDialog"
+        title="放弃本机草稿"
+        ok-text="确认放弃"
+        cancel-text="取消"
+        :ok-button-props="{ danger: true }"
+        @ok="reset"
+      >
+        将清除「{{ book.name }}」的本机草稿，恢复到已发布的
+        {{ version(book.version) }}。此操作无法撤销。
+      </a-modal>
+      <a-modal
+        v-model:open="confirmDefault"
+        title="更改本站默认流程"
+        ok-text="确认设为默认"
+        cancel-text="取消"
+        :confirm-loading="busy"
+        @ok="setDefault"
+      >
+        仅影响连接此后端的眼镜新任务。确认设为「{{ book.name }}」？
+      </a-modal>
+      <a-modal
+        v-model:open="publishing"
+        title="确认发布巡检流程"
+        ok-text="确认发布"
+        cancel-text="取消"
+        :confirm-loading="busy"
+        :mask-closable="false"
+        :closable="!busy"
+        :keyboard="!busy"
+        :cancel-button-props="{ disabled: busy }"
+        @ok="publish"
+      >
+        <p>
+          <b>{{ book.name }}</b
+          >　{{ version(book.version) }} → {{ version(book.version + 1) }}　{{ book.q.length }} →
+          {{ rows.length }} 项
+        </p>
+        <p>{{ diff.summary }}</p>
+        <a-alert
+          v-if="empty.length"
+          type="warning"
+          :message="'发布将移除空组「' + empty.join('、') + '」，本页暂不支持重新建组。'"
+        />
+        <div class="diff">
+          <button
+            v-for="e in diff.entries"
+            :key="e.x.stepId"
+            :disabled="busy"
+            @click="jumpToEdit(e.x.stepId)"
+          >
+            {{ e.tags.join('、') }} · {{ e.x.g }} · 第 {{ e.i + 1 }} 项　{{ e.x.title }}
+          </button>
+          <p v-for="x in diff.removed" :key="x.stepId">删除 · {{ x.g }} · {{ x.title }}</p>
+        </div>
+        <p>新任务同步后生效，进行中的任务和历史记录保持原版本。</p>
+      </a-modal>
+      <a-drawer
+        v-model:open="preview"
+        title="H4000 预览"
+        width="min(1440px,100vw, max(780px, 165vh - 310px))"
+      >
+        <div class="preview-tools">
+          <a-radio-group v-model:value="previewMode" button-style="solid">
+            <a-radio-button value="task">任务巡检</a-radio-button>
+            <a-radio-button value="guide">作业指导书</a-radio-button>
+          </a-radio-group>
           <a-radio-group
             v-if="draft"
             :value="previewDraft"
@@ -347,27 +347,28 @@
             <a-radio-button :value="true">本机草稿</a-radio-button>
             <a-radio-button :value="false">已发布 {{ version(book.version) }}</a-radio-button>
           </a-radio-group>
-          <div v-if="previewStep" class="visor">
-            <p>
-              {{ book.name }} · {{ previewDraft ? '草稿' : version(book.version) }} · 第
-              {{ previewIndex + 1 }} / {{ previewRows.length }} 项
-            </p>
-            <h3>{{ previewStep.g }} · {{ previewStep.title }}</h3>
-            <h2>{{ previewStep.q }}</h2>
-            <div v-for="(name, i) in labels" :key="name">
-              <b>{{ name }}</b
-              >　{{ previewStep.guide[i] }}
-            </div>
-          </div>
-          <header>
-            <a-button :disabled="!previewIndex" @click="previewIndex--">上一项</a-button>
-            <a-button :disabled="previewIndex >= previewRows.length - 1" @click="previewIndex++"
-              >下一项</a-button
-            >
-          </header>
-          <p class="caption">预览不会发布内容。H4000 仅在联网刷新后获取已发布版本。</p>
-        </a-drawer>
-      </template>
+          <span v-else>已发布 {{ version(book.version) }}</span>
+        </div>
+        <template v-if="previewStep && preview">
+          <H4000Preview
+            :key="[id, previewDraft, previewIndex, previewMode].join('-')"
+            :flow="id"
+            :step="previewStep"
+            :index="previewIndex"
+            :total="previewRows.length"
+            :mode="previewMode"
+            @close="preview = false"
+            @guide="previewMode = 'guide'"
+            @prev="previewIndex--"
+            @next="previewIndex++"
+          />
+          <p class="caption">
+            {{ book.name }} · {{ previewStep.g }} · {{ previewStep.title }}　
+            预览不会发布内容或提交巡检记录。H4000 联网刷新后获取已发布版本。
+          </p>
+        </template>
+        <a-empty v-else-if="preview" description="当前版本暂无可预览的步骤" />
+      </a-drawer>
     </template>
   </main>
 </template>
@@ -377,7 +378,7 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { message } from 'ant-design-vue'
 import request from '@/request'
 import { useAuthStore } from '@/stores/authStore'
-import LegacyGuide from './LegacyGuide.vue'
+import H4000Preview from './H4000Preview.vue'
 import {
   labels,
   version,
@@ -400,8 +401,7 @@ const books = ref<Book[]>([]),
 const id = computed(() => (category.value === 'ctcs' ? rail.value : category.value))
 const book = computed(() => books.value.find((b) => b.id === id.value))
 const compatible = computed(() => book.value?.q.every((x) => !!x.stepId))
-const legacy = ref(false),
-  editing = ref(false),
+const editing = ref(false),
   busy = ref(false),
   error = ref(''),
   notice = ref('')
@@ -447,6 +447,7 @@ const badges = computed(
   () => new Map(diff.value.entries.map((e) => [e.x.stepId, e.tags.join('·')])),
 )
 const nameInput = ref()
+const previewMode = ref<'guide' | 'task'>('task')
 const preview = ref(false),
   previewDraft = ref(false),
   previewIndex = ref(0)
@@ -455,6 +456,7 @@ const previewRows = computed(() =>
 )
 const previewStep = computed(() => previewRows.value[previewIndex.value])
 function openPreview(local: boolean, target = step.value.stepId) {
+  if (!preview.value) previewMode.value = 'task'
   previewDraft.value = local
   const i = target ? previewRows.value.findIndex((x) => x.stepId === target) : position.value
   previewIndex.value = i < 0 ? 0 : i
@@ -675,7 +677,7 @@ async function load() {
     canEdit.value = data.data.canEdit
     if (!draft.value || !canEdit.value) restore()
   } catch {
-    error.value = '巡检流程加载失败，请检查后端服务与巡检模板表。原列控图文指导书仍可单独打开。'
+    error.value = '巡检流程加载失败，请检查后端服务与巡检模板表。'
   } finally {
     busy.value = false
   }
@@ -868,7 +870,6 @@ aside button:focus-visible {
 }
 .article,
 article,
-.visor,
 .field span {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -881,21 +882,14 @@ article h2 {
   margin: 10px 0;
   font-weight: 600;
 }
-.visor {
-  background: linear-gradient(#041221, #00454c);
-  padding: 22px;
-  color: #fafcff;
-  border-radius: 12px;
-  line-height: 1.9;
-  margin-bottom: 22px;
-}
-.visor b,
-.visor h3,
-.visor h2 {
-  color: #a6f3ff;
-}
-.visor div {
-  margin: 14px 0;
+.preview-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+  color: #546981;
 }
 @media (max-width: 800px) {
   .layout {
@@ -951,8 +945,7 @@ article h2 {
   color: #526c8a;
 }
 .draft-note,
-.books > .ant-alert,
-.visor {
+.books > .ant-alert {
   margin-top: 12px;
 }
 .tools {

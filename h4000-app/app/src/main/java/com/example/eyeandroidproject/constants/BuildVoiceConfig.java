@@ -19,6 +19,10 @@ public class BuildVoiceConfig {
         return BuildConfig.BAIDU_ASR_APP_ID;
     }
 
+    public static boolean isConfigured() {
+        return !getAppId().isEmpty() && !getAk().isEmpty() && !getSk().isEmpty();
+    }
+
     public static Map<String, Object> getParam() {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put(SpeechConstant.APP_ID, getAppId());

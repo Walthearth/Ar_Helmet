@@ -182,6 +182,7 @@ public class CallActivity extends BaseVoiceActivity {
         hangupButton.setOnClickListener(v -> hangup());
         audioButton.setOnClickListener(v -> toggleAudio());
         videoButton.setOnClickListener(v -> toggleVideo());
+        videoButton.setText("关闭摄像头");
 
         // 默认显示用户列表
         showUserList();
@@ -306,6 +307,8 @@ public class CallActivity extends BaseVoiceActivity {
         localVideoTrack.addSink(localVideoView);
         AudioSource audioSource = factory.createAudioSource(new MediaConstraints());
         localAudioTrack = factory.createAudioTrack("local_audio", audioSource);
+        localAudioTrack.setEnabled(audioEnabled);
+        localVideoTrack.setEnabled(videoEnabled);
     }
 
     private VideoCapturer createVideoCapturer() {
@@ -1590,7 +1593,7 @@ public class CallActivity extends BaseVoiceActivity {
         if (localAudioTrack != null) {
             localAudioTrack.setEnabled(audioEnabled);
         }
-        audioButton.setText(audioEnabled ? "取消静音" : "静音");
+        audioButton.setText(audioEnabled ? "静音" : "取消静音");
     }
 
     private void toggleVideo() {
@@ -1598,7 +1601,7 @@ public class CallActivity extends BaseVoiceActivity {
         if (localVideoTrack != null) {
             localVideoTrack.setEnabled(videoEnabled);
         }
-        videoButton.setText(videoEnabled ? "关闭摄像头" : "摄像头");
+        videoButton.setText(videoEnabled ? "关闭摄像头" : "打开摄像头");
     }
 
     private void showUserList() {
@@ -1642,5 +1645,37 @@ public class CallActivity extends BaseVoiceActivity {
             eglBase.release();
         }
     }
-}
 
+    @Override protected void handleVoiceCommand(String text) {
+        String cmd = normalizeVoiceCommand(text);
+        if (incomingCallDialog != null && incomingCallDialog.isShowing()) {
+            if ("接听".equals(cmd)) press(incomingCallDialog.getButton(AlertDialog.BUTTON_POSITIVE));
+            if ("拒绝".equals(cmd)) press(incomingCallDialog.getButton(AlertDialog.BUTTON_NEGATIVE));
+            return;
+        }
+        if (!hasWindowFocus()) return;
+        if ("挂断".equals(cmd) || "取消呼叫".equals(cmd)) {
+            if (currentCallUserId != null) hangup();
+            return;
+        }
+        if ("首页".equals(cmd) && currentCallUserId != null) hangup();
+        super.handleVoiceCommand(cmd);
+    }
+
+    @Override protected boolean handleExtraCommand(String cmd) {
+        if (videoContainer.isShown()) {
+            switch (cmd) {
+                case "静音": case "关闭麦克风": return !audioEnabled || press(audioButton);
+                case "取消静音": case "打开麦克风": return audioEnabled || press(audioButton);
+                case "关闭摄像头": return !videoEnabled || press(videoButton);
+                case "打开摄像头": return videoEnabled || press(videoButton);
+                default: return false;
+            }
+        }
+        if (!userListContainer.isShown() || currentCallUserId != null || !cmd.startsWith("呼叫")) return false;
+        int i = com.example.eyeandroidproject.Utils.VoiceCommands.itemIndex(cmd);
+        if (cmd.equals("呼叫") && userAdapter.getItemCount() == 1) i = 0;
+        if (!userAdapter.callAt(i)) Toast.makeText(this, "请按列表顺序呼叫空闲用户，例如“呼叫第一位”", Toast.LENGTH_SHORT).show();
+        return true;
+    }
+}

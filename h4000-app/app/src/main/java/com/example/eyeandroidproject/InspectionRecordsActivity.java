@@ -898,4 +898,11 @@ public class InspectionRecordsActivity extends BaseVoiceActivity {
             this.abnormalCount = abnormalCount;
         }
     }
+
+    @Override protected boolean handleExtraCommand(String cmd) {
+        if ("刷新".equals(cmd) || "筛选".equals(cmd)) return press(filterButton);
+        int index = com.example.eyeandroidproject.Utils.VoiceCommands.itemIndex(cmd);
+        if ("查看模块详情".equals(cmd) && recordsContainer.getChildCount() == 1) index = 0;
+        return index >= 0 && index < recordsContainer.getChildCount() && press(recordsContainer.getChildAt(index));
+    }
 }

@@ -602,4 +602,12 @@ public class StaticGuideActivity extends BaseVoiceActivity {
             this.keyPointsContent = keyPointsContent;
         }
     }
+
+    @Override protected boolean handleExtraCommand(String cmd) {
+        switch (cmd) {
+            case "上一页": case "上一步": return press(btnPrevPage);
+            case "下一页": case "下一步": return press(btnNextPage);
+            default: return false;
+        }
+    }
 }

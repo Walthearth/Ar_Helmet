@@ -34,6 +34,10 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
 
+    <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
+
     <application
         android:name=".MainApplication"
         android:allowBackup="true"
@@ -45,6 +49,10 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.EyeAndroidProject">
+        <!-- Keep CameraX and the native speech engine in separate processes. -->
+        <service android:name=".Utils.CameraVoiceService" android:exported="false"
+            android:process=":camera_voice" />
+
         <activity
             android:name=".PatroExamine.OpticalCalibrationActivity"
             android:screenOrientation="landscape"

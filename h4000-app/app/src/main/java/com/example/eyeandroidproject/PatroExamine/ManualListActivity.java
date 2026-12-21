@@ -131,4 +131,13 @@ public class ManualListActivity extends BaseVoiceActivity {
         intent.putExtra(GuideListActivity.EXTRA_TYPE, type);
         startActivity(intent);
     }
+
+    @Override protected boolean handleExtraCommand(String cmd) {
+        switch (cmd) {
+            case "日常巡检": return press(findViewById(R.id.card_routine));
+            case "集中检修": case "集中检修内容": return press(findViewById(R.id.card_maintenance));
+            case "故障判断": case "故障判断分析": return press(findViewById(R.id.card_fault));
+            default: return false;
+        }
+    }
 }

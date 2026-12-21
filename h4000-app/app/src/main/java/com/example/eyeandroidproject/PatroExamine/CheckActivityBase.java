@@ -95,7 +95,7 @@ import android.util.Base64;
 
 import com.example.eyeandroidproject.Utils.AudioPlayHelper;
 import com.example.eyeandroidproject.Utils.ServerAddressStore;
-import com.example.eyeandroidproject.Utils.VoiceRecognitionHelper;
+import com.example.eyeandroidproject.Utils.VoiceCommands;
 import com.example.eyeandroidproject.view.DetectionOverlayView;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.gson.Gson;
@@ -254,10 +254,45 @@ public class CheckActivityBase extends BaseVoiceActivity {
         questionList.put(group, entries.toArray(new String[0]));
     }
 
-    private void speakFlowQuestion() {
-        if (speechReady && flowSpeech != null && !isGroupPreviewMode && !allQuestions.isEmpty() && hasWindowFocus()) {
-            flowSpeech.speak(allQuestions.get(currentQuestionIndex), TextToSpeech.QUEUE_FLUSH, null, "flowQuestion");
+    private void stopPrompt() {
+        promptPending = false;
+        if (flowSpeech != null) flowSpeech.stop();
+        if (audioPlayHelper != null) audioPlayHelper.stop();
+    }
+
+    private void playPrompt() {
+        if (allQuestions.isEmpty() || isFinishing() || isDestroyed() || isPreviewMode) return;
+        if (!hasWindowFocus()) {
+            promptPending = true;
+            return;
         }
+        stopPrompt();
+        if (isGroupPreviewMode) {
+            String[] counts = {"no_error","error_one","error_two","error_three","error_four","error_five","error_six"};
+            if (summaryErrors < counts.length) audioPlayHelper.playAudio(counts[summaryErrors]);
+            else speakOrFallback("本组有" + summaryErrors + "项异常", R.raw.patrol_prompt_summary);
+            return;
+        }
+        if (flowBook == null) {
+            audioPlayHelper.playAudio(allQuestionCode.get(currentQuestionIndex));
+            return;
+        }
+        String question = allQuestions.get(currentQuestionIndex);
+        int clip = com.example.eyeandroidproject.Utils.PatrolPrompts.forQuestion(question);
+        if (clip != 0) audioPlayHelper.playResource(clip);
+        else speakOrFallback(question, R.raw.patrol_prompt_updated);
+    }
+
+    private void speakOrFallback(String text, int fallback) {
+        if (!speechReady || flowSpeech == null ||
+                flowSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "flowQuestion") == TextToSpeech.ERROR) {
+            audioPlayHelper.playResource(fallback);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus && promptPending) playPrompt();
     }
 
     private void switchTask() {
@@ -318,8 +353,12 @@ public class CheckActivityBase extends BaseVoiceActivity {
     // YOLO检测框叠加层
     private DetectionOverlayView detectionOverlay;
 
-    // 持续语音识别
-    private VoiceRecognitionHelper voiceRecognition;
+    private VoicePrintDialog remarkDialog;
+    private AlertDialog finalDialog;
+    private boolean captureReady;
+    private boolean capturePending;
+    private int summaryErrors;
+    private boolean promptPending;
 
     // AR偏移量（dp值，可通过语音或设置调整）
     private float arOffsetDp = 20f;
@@ -377,7 +416,7 @@ public class CheckActivityBase extends BaseVoiceActivity {
             flowSpeech = new TextToSpeech(this,status->runOnUiThread(()->{
                 if (status==TextToSpeech.SUCCESS && flowSpeech!=null && !isDestroyed()) {
                     speechReady=flowSpeech.setLanguage(java.util.Locale.CHINA)>=0;
-                    speakFlowQuestion();
+
                 }
             }));
         } else initAnswerSession(savedInstanceState);
@@ -430,97 +469,87 @@ public class CheckActivityBase extends BaseVoiceActivity {
         Log.i("CheckActivityBase", "语音指令处理已就绪（由 BaseVoiceActivity 统一管理）");
     }
 
-    /**
-     * 处理巡检专属语音指令（正常/异常/下一步/上一步/拍照/确认/指导书/备注/通话）
-     * 由 BaseVoiceBase.handleVoiceCommand 调用，已做标点清洗
-     */
-    @Override
-    protected boolean handleExtraCommand(String command) {
-        if(switchDialog!=null && switchDialog.isShowing()){
-            if(command.equals("确认")||command.equals("确认切换"))
-                switchDialog.getButton(-1).performClick();
-            if(command.startsWith("取消"))switchDialog.dismiss();
-            return true;
+    @Override protected boolean useCameraVoiceService() { return true; }
+
+    // Overlay buttons take precedence over commands on the page behind them.
+    @Override protected void handleVoiceCommand(String text) {
+        String cmd = normalizeVoiceCommand(text);
+        if (cmd.isEmpty()) return;
+        if (remarkDialog != null && remarkDialog.isShowing()) {
+            remarkDialog.onSpeech(text, cmd);
+            return;
         }
-        if(flowBook!=null && (command.equals("切换流程")||command.equals("切换"))){switchTask();return true;}
-        Log.i("CheckActivityBase", "语音指令: " + command);
-        if (!isGroupPreviewMode && !isPreviewMode && !isCameraPreviewVisible) {
-            switch (command) {
-                case "识别":
-                case "开启识别": recognitionButton.performClick(); return true;
-                case "视野标定":
-                case "重新标定": calibrationButton.performClick(); return true;
-                case "近距离": setOpticalDistance(60); return true;
-                case "标准距离": setOpticalDistance(100); return true;
-                case "远距离": setOpticalDistance(200); return true;
+        if (switchDialog != null && switchDialog.isShowing()) {
+            if (cmd.equals("确认切换") || cmd.equals("确认")) press(switchDialog.getButton(-1));
+            else if (cmd.equals("取消切换") || cmd.equals("取消") || cmd.equals("返回")) press(switchDialog.getButton(-2));
+            return;
+        }
+        if (finalDialog != null && finalDialog.isShowing()) {
+            if (cmd.equals("确认提交") || cmd.equals("确认")) press(finalDialog.getButton(-1));
+            else if (cmd.equals("取消提交") || cmd.equals("取消") || cmd.equals("返回")) press(finalDialog.getButton(-2));
+            return;
+        }
+        if (!hasWindowFocus() || submittingFlow) return;
+        if (isPreviewMode) {
+            switch (cmd) {
+                case "重拍": case "重新拍照": press(previewRetakeButton); break;
+                case "确认": case "确认照片": case "确认上传": press(previewConfirmButton); break;
+                case "取消": case "返回": press(previewCancelButton); break;
             }
+            return;
         }
-        // 模糊匹配（百度 ASR 对短词识别可能有偏差）
-        if (command.contains("正常") || command.contains("没问题") || command.contains("正常")) {
-            Log.i("CheckActivityBase", "处理'正常': allRadioGroups.size=" + allRadioGroups.size());
-            if (!allRadioGroups.isEmpty()) {
+        if (isCameraPreviewVisible && !recognitionMode) {
+            switch (cmd) {
+                case "拍照": case "照相": case "快门": press(cameraPreviewTakeButton); break;
+                case "返回": case "取消": case "关闭相机": press(cameraPreviewCancelButton); break;
+            }
+            return;
+        }
+        if (isScanMode && scanResultPanel.isShown()) {
+            switch (cmd) {
+                case "正常": press(scanNormalButton); break;
+                case "异常": case "不正常": press(scanAbnormalButton); break;
+                case "继续扫描": press(scanContinueButton); break;
+                case "返回": press(scanBackButton); break;
+            }
+            return;
+        }
+        VoiceCommands.Answer answer = VoiceCommands.answer(cmd);
+        if (answer != VoiceCommands.Answer.NONE) {
+            // Never let a question ending in “正常” answer itself.
+            if (audioPlayHelper.isPlaying() || (flowSpeech != null && flowSpeech.isSpeaking())) return;
+            if (!isGroupPreviewMode && allRadioGroups.size() == 1) {
                 RadioGroup group = allRadioGroups.get(0);
-                if (group.getChildCount() >= 1) {
-                    ((RadioButton) group.getChildAt(0)).setChecked(true);
-                    Log.i("CheckActivityBase", "已选中'正常'");
+                int index = answer == VoiceCommands.Answer.NORMAL ? 0 : 1;
+                if (group.isEnabled() && press(group.getChildAt(index))) {
+                    Log.i("CheckActivityBase", "语音选择: " + answer);
                 }
             }
-            return true;
+            return;
         }
-        if (command.contains("异常") || command.contains("故障") || command.contains("问题") || command.contains("不正常")) {
-            if (!allRadioGroups.isEmpty()) {
-                RadioGroup group = allRadioGroups.get(0);
-                if (group.getChildCount() >= 2) {
-                    ((RadioButton) group.getChildAt(1)).setChecked(true);
-                    Log.i("CheckActivityBase", "已选中'异常'");
-                }
-            }
-            return true;
+        switch (cmd) {
+            case "重播": case "重听": case "再读一遍": playPrompt(); break;
+            case "停止播报": case "停止朗读": stopPrompt(); break;
+            case "返回": onBackPressed(); break;
+            case "首页": case "主页": press(findViewById(R.id.backButton)); break;
+            case "指导书": case "手册": case "指南": press(guideButton); break;
+            case "通话": case "呼叫": press(videoCallButton); break;
+            case "切换流程": case "切换": press(switchFlow); break;
+            case "识别": case "开启识别": if (!recognitionMode) press(recognitionButton); break;
+            case "关闭识别": case "停止识别": if (recognitionMode) press(recognitionButton); break;
+            case "视野标定": case "重新标定": press(calibrationButton); break;
+            case "距离": case "切换距离": press(distanceButton); break;
+            case "近距离": if (distanceButton.isShown()) setOpticalDistance(60); break;
+            case "标准距离": if (distanceButton.isShown()) setOpticalDistance(100); break;
+            case "远距离": if (distanceButton.isShown()) setOpticalDistance(200); break;
+            case "上一步": case "上一页": press(prevPageButton); break;
+            case "下一步": case "下一页": case "继续": press(nextPageButton); break;
+            case "相机": case "打开相机": case "拍照": case "照相": press(cameraButton); break;
+            case "备注": case "标注": press(voiceRemarkButton); break;
+            case "确认": case "确定": case "提交": case "完成":
+                press(isGroupPreviewMode ? confirmButton : nextPageButton);
+                break;
         }
-        if (command.contains("下一步") || command.contains("下一页") || command.contains("继续") || command.equals("下一步")) {
-            onNextPage();
-            return true;
-        }
-        if (command.contains("上一步") || command.contains("上一页") || command.equals("上一步")) {
-            onPrevPage();
-            return true;
-        }
-        if (command.contains("拍照") || command.contains("照相")) {
-            onCameraButtonClick();
-            return true;
-        }
-        if (command.contains("确认") || command.contains("提交") || command.contains("完成") || command.contains("确定")) {
-            if (isGroupPreviewMode) {
-                submitGroupAnswersAndMoveToNext();
-            } else if (confirmButton != null && confirmButton.isEnabled()) {
-                confirmButton.performClick();
-            } else {
-                // 单题模式下确认按钮未启用，等同于"下一步"
-                onNextPage();
-            }
-            return true;
-        }
-        if (command.contains("首页") || command.contains("主页")) {
-            findViewById(R.id.backButton).performClick();
-            return true;
-        }
-        if (command.contains("指导书") || command.contains("手册") || command.contains("指南")) {
-            if (guideButton != null)
-                guideButton.performClick();
-            return true;
-        }
-        if (command.contains("备注") || command.contains("标注")) {
-            if (voiceRemarkButton != null)
-                voiceRemarkButton.performClick();
-            return true;
-        }
-        if (command.contains("通话") || command.contains("呼叫")) {
-            if (videoCallButton != null)
-                videoCallButton.performClick();
-            return true;
-        }
-        Log.w("CheckActivityBase", "未匹配的指令: " + command);
-        return false;
     }
 
     @Override
@@ -769,8 +798,7 @@ public class CheckActivityBase extends BaseVoiceActivity {
         // 只添加当前问题（索引为1，因为索引0是标题）
         addQuestion(container, currentQuestionIndex + 1, questions[1]);
 
-        if (flowBook==null) audioPlayHelper.playAudio(allQuestionCode.get(currentQuestionIndex));
-        else questionTextViews.get(0).post(this::speakFlowQuestion);
+        playPrompt();
 
         // 在单个问题界面，禁用确认按钮（只能在组预览模式使用）
         if (confirmButton != null) {
@@ -845,23 +873,8 @@ public class CheckActivityBase extends BaseVoiceActivity {
         }
         audioPlayHelper.stop();
 
-        if (zeroValueCount == 0) {
-            audioPlayHelper.playAudio("no_error");
-        } else if (zeroValueCount == 1) {
-            audioPlayHelper.playAudio("error_one");
-        } else if (zeroValueCount == 2) {
-            audioPlayHelper.playAudio("error_two");
-        } else if (zeroValueCount == 3) {
-            audioPlayHelper.playAudio("error_three");
-        } else if (zeroValueCount == 4) {
-            audioPlayHelper.playAudio("error_four");
-        } else if (zeroValueCount == 5) {
-            audioPlayHelper.playAudio("error_five");
-        } else if (zeroValueCount == 6) {
-            audioPlayHelper.playAudio("error_six");
-        } else if (flowBook != null && speechReady && flowSpeech != null) {
-            flowSpeech.speak("本组有" + zeroValueCount + "项异常", TextToSpeech.QUEUE_FLUSH, null, "flowErrors");
-        }
+        summaryErrors = zeroValueCount;
+        playPrompt();
 
         // 在组预览模式，启用确认按钮
         if (confirmButton != null) {
@@ -2759,7 +2772,10 @@ public class CheckActivityBase extends BaseVoiceActivity {
                 .setCancelable(false); // 不允许点击外部区域关闭对话框
 
         // 创建并显示对话框
+        if (finalDialog != null && finalDialog.isShowing()) return;
         AlertDialog alertDialog = builder.create();
+        finalDialog = alertDialog;
+        alertDialog.setOnDismissListener(d -> finalDialog = null);
         alertDialog.show();
 
         // 自定义标题样式
@@ -5112,6 +5128,9 @@ public class CheckActivityBase extends BaseVoiceActivity {
      */
     private void onVoiceRemarkButtonClick() {
         audioPlayHelper.stop();
+        if (remarkDialog != null) return;
+        stopPrompt();
+        setDictating(true);
         VoicePrintDialog dialog = new VoicePrintDialog(this, new VoicePrintDialog.OnDialogButtonClickListener() {
             @Override
             public void onConfirmClicked(String msg) {
@@ -5125,6 +5144,11 @@ public class CheckActivityBase extends BaseVoiceActivity {
             public void onCancelClicked() {
                 // 取消不做处理，保留原备注
             }
+        });
+        remarkDialog = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            remarkDialog = null;
+            setDictating(false);
         });
         dialog.show();
     }
@@ -5204,11 +5228,6 @@ public class CheckActivityBase extends BaseVoiceActivity {
         openCameraPreview(false);
     }
 
-    @Override
-    protected boolean canStartVoiceRecognition() {
-        return !isCameraPreviewVisible;
-    }
-
     private void openCameraPreview(boolean withRecognition) {
         if (isCameraPreviewVisible) {
             return;
@@ -5231,9 +5250,11 @@ public class CheckActivityBase extends BaseVoiceActivity {
             if (cameraPreviewCancelButton != null) cameraPreviewCancelButton.requestFocus();
         }
 
-        pauseVoiceRecognition();
+        stopPrompt();
+        captureReady = false;
+        capturePending = false;
         int generation = ++cameraPreviewGeneration;
-        // Wait for the ASR native thread to release the microphone before binding the camera.
+        // ASR runs in its own process; never bind CameraX to the speech engine.
         voiceHandler.postDelayed(() -> {
             if (isFinishing() || isDestroyed() || generation != cameraPreviewGeneration) {
                 return;
@@ -5251,6 +5272,7 @@ public class CheckActivityBase extends BaseVoiceActivity {
                                 patrolRecognition.start());
                     } else {
                         bindPreview(cameraProvider);
+                        captureReady = isCameraPreviewVisible && generation == cameraPreviewGeneration;
                     }
                 } catch (ExecutionException | InterruptedException | RuntimeException error) {
                     Log.e("CheckActivityBase", "Unable to open camera preview", error);
@@ -5304,15 +5326,16 @@ public class CheckActivityBase extends BaseVoiceActivity {
             }
         }
         showAllMainContentAfterCamera();
-        // 延迟恢复 ASR，等待 CameraX 完全解绑
-        resumeVoiceRecognition();
+        captureReady = false;
+        capturePending = false;
     }
 
     /**
      * 在相机预览框内拍照
      */
     private void takePictureFromCameraPreview() {
-        if (imageCapture == null) {
+        if (capturePending) return;
+        if (!captureReady || imageCapture == null) {
             showToast("相机尚未准备好，请稍后重试");
             return;
         }
@@ -5323,6 +5346,8 @@ public class CheckActivityBase extends BaseVoiceActivity {
             return;
         }
 
+        capturePending = true;
+        int generation = cameraPreviewGeneration;
         try {
             ImageCapture.OutputFileOptions outputOptions = new ImageCapture.OutputFileOptions.Builder(photoFile)
                     .build();
@@ -5330,9 +5355,11 @@ public class CheckActivityBase extends BaseVoiceActivity {
                     new ImageCapture.OnImageSavedCallback() {
                         @Override
                         public void onImageSaved(@NonNull ImageCapture.OutputFileResults output) {
+                            if (generation != cameraPreviewGeneration) return;
                             showToast("拍照成功");
                             // 延迟关闭相机预览，避免在拍照回调中立即 unbindAll 导致画面卡死
                             voiceHandler.postDelayed(() -> {
+                                if (generation != cameraPreviewGeneration) return;
                                 closeCameraPreviewOverlay();
                                 showImagePreview(photoFile);
                             }, 300);
@@ -5340,10 +5367,13 @@ public class CheckActivityBase extends BaseVoiceActivity {
 
                         @Override
                         public void onError(@NonNull ImageCaptureException exception) {
+                            if (generation != cameraPreviewGeneration) return;
+                            capturePending = false;
                             showToast("拍照失败: " + exception.getMessage());
                         }
                     });
         } catch (Exception e) {
+            capturePending = false;
             Log.e("CheckActivityBase", "执行拍照失败", e);
             showToast("拍照失败");
         }
@@ -5938,7 +5968,7 @@ public class CheckActivityBase extends BaseVoiceActivity {
 
     @Override
     protected void onPause() {
-        if(flowSpeech!=null)flowSpeech.stop();
+        stopPrompt();
         cameraPreviewGeneration++;
         if (recognitionMode) {
             configureRecognitionPreview(false);
@@ -6135,9 +6165,6 @@ public class CheckActivityBase extends BaseVoiceActivity {
 
     private void onKnobAction() {
         lastKnobActionTime = System.currentTimeMillis();
-        if (voiceRecognition != null) {
-            voiceRecognition.suppress(500); // 旋钮操作后抑制语音500ms
-        }
     }
 
     private void handleDetectionResult(String responseData) {
@@ -6330,11 +6357,7 @@ public class CheckActivityBase extends BaseVoiceActivity {
             cameraProvider = null;
         }
 
-        // 释放语音识别
-        if (voiceRecognition != null) {
-            voiceRecognition.release();
-            voiceRecognition = null;
-        }
+        if (remarkDialog != null) remarkDialog.dismiss();
 
         // 清除检测叠加层
         if (detectionOverlay != null) {

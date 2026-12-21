@@ -1,5 +1,18 @@
 package com.example.eyeandroidproject;
 
+import android.Manifest;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.IBinder;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.RemoteException;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import com.example.eyeandroidproject.Utils.CameraVoiceService;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -7,6 +20,7 @@ import android.util.Log;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.eyeandroidproject.constants.BuildVoiceConfig;
 import com.example.eyeandroidproject.Utils.RokidVoiceManager;
 import com.example.eyeandroidproject.Utils.VoiceRecognitionHelper;
 
@@ -16,11 +30,55 @@ import com.example.eyeandroidproject.Utils.VoiceRecognitionHelper;
  *
  * 语音来源有两路，最终都汇入 handleVoiceCommand：
  * 1. Rokid Glass3 离线语音指令（设备端主通道，见 RokidVoiceManager）
- * 2. 系统 SpeechRecognizer（非 Rokid 设备上的回退通道）
+ * 2. 百度在线 ASR（H4000）
  */
 public class BaseVoiceActivity extends AppCompatActivity {
 
-    protected VoiceRecognitionHelper voiceRecognition;
+    private VoiceRecognitionHelper voiceRecognition;
+    private ServiceConnection cameraConnection;
+    private Messenger cameraEngine;
+    private boolean dictating;
+
+    protected boolean useCameraVoiceService() { return false; }
+
+    protected void setDictating(boolean enabled) {
+        dictating = enabled;
+        sendMode(CameraVoiceService.DICTATE, null);
+    }
+
+    private void sendMode(int what, Messenger reply) {
+        if (cameraEngine == null) return;
+        Message msg = Message.obtain(null, what, dictating ? 1 : 0, 0);
+        msg.replyTo = reply;
+        try { cameraEngine.send(msg); }
+        catch (RemoteException e) { Log.w(TAG, "Voice service disconnected"); }
+    }
+
+    private void connectCameraVoice() {
+        if (cameraConnection != null || !BuildVoiceConfig.isConfigured()
+                || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+        cameraConnection = new ServiceConnection() {
+            @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+                if (cameraConnection != this) return;
+                cameraEngine = new Messenger(binder);
+                Messenger reply = new Messenger(new Handler(Looper.getMainLooper(), msg -> {
+                    if (cameraConnection == this && msg.what == CameraVoiceService.COMMAND) {
+                        voiceCmdListener.onCommand(msg.getData().getString("text", ""));
+                    }
+                    return true;
+                }));
+                sendMode(CameraVoiceService.LISTEN, reply);
+            }
+            @Override public void onServiceDisconnected(ComponentName name) { cameraEngine = null; }
+        };
+        int flags = BIND_AUTO_CREATE;
+        if (android.os.Build.VERSION.SDK_INT >= 30) flags |= BIND_INCLUDE_CAPABILITIES;
+        if (!bindService(new Intent(this, CameraVoiceService.class), cameraConnection, flags)) {
+            cameraConnection = null;
+            Log.e(TAG, "Camera voice service unavailable");
+        }
+    }
+
     private static final String TAG = "BaseVoiceActivity";
     private VoiceRecognitionHelper.VoiceCommandListener voiceCmdListener;
     protected final Handler voiceHandler = new Handler(Looper.getMainLooper());
@@ -36,7 +94,12 @@ public class BaseVoiceActivity extends AppCompatActivity {
         return new VoiceRecognitionHelper.VoiceCommandListener() {
             @Override
             public void onCommand(String command) {
-                runOnUiThread(() -> handleVoiceCommand(command));
+                runOnUiThread(() -> {
+                    if (getLifecycle().getCurrentState() == androidx.lifecycle.Lifecycle.State.RESUMED
+                            && !isFinishing() && canStartVoiceRecognition()) {
+                        handleVoiceCommand(command);
+                    }
+                });
             }
 
             @Override
@@ -53,11 +116,15 @@ public class BaseVoiceActivity extends AppCompatActivity {
         if (voiceCmdListener != null) {
             RokidVoiceManager.setActiveListener(voiceCmdListener);
         }
-        // 延迟 3 秒启动 ASR，避免与摄像头初始化的 native 线程冲突导致 SIGSEGV
+        if (!RokidVoiceManager.isRokidAvailable() && useCameraVoiceService()) {
+            connectCameraVoice();
+            return;
+        }
+        // 非巡检页沿用原来的启动时序。
         if (!RokidVoiceManager.isRokidAvailable() && voiceRecognition == null) {
             android.util.Log.i(TAG, "onResume: 计划 3 秒后启动 ASR");
             voiceHandler.postDelayed(() -> {
-                if (canStartVoiceRecognition() && !isFinishing() && !isDestroyed() && voiceRecognition == null) {
+                if (canListenNow()) {
                     try {
                         android.util.Log.i(TAG, "开始创建 VoiceRecognitionHelper");
                         voiceRecognition = new VoiceRecognitionHelper(this);
@@ -77,6 +144,11 @@ public class BaseVoiceActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        if (cameraConnection != null) {
+            unbindService(cameraConnection);
+            cameraConnection = null;
+            cameraEngine = null;
+        }
         super.onPause();
         voiceHandler.removeCallbacksAndMessages(null);
         if (voiceCmdListener != null) {
@@ -86,6 +158,13 @@ public class BaseVoiceActivity extends AppCompatActivity {
             voiceRecognition.release();
             voiceRecognition = null;
         }
+    }
+
+    private boolean canListenNow() {
+        return !isFinishing() && !isDestroyed() && voiceRecognition == null
+                && getLifecycle().getCurrentState() == androidx.lifecycle.Lifecycle.State.RESUMED
+                && canStartVoiceRecognition() && BuildVoiceConfig.isConfigured()
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
     protected boolean canStartVoiceRecognition() {
@@ -98,7 +177,7 @@ public class BaseVoiceActivity extends AppCompatActivity {
 
     protected void handleVoiceCommand(String command) {
         String cleanCmd = normalizeVoiceCommand(command);
-        android.util.Log.d("BaseVoiceActivity", "语音指令(原始): " + command + " 清洗后: " + cleanCmd);
+
         switch (cleanCmd) {
             case "返回":
                 onBackPressed();
@@ -107,20 +186,30 @@ public class BaseVoiceActivity extends AppCompatActivity {
                 goHome();
                 break;
             default:
-                // 交给子类处理（如 CheckActivityBase 处理"正常""异常"等）
-                if (!handleExtraCommand(cleanCmd)) {
-                    android.util.Log.d("BaseVoiceActivity", "未匹配的指令: " + cleanCmd);
-                }
-                break;
+                handleExtraCommand(cleanCmd);
         }
     }
 
-    /**
-     * 子类覆写此方法处理额外语音指令（正常/异常/下一步/上一步等）
-     * 
-     * @return true 表示已处理，false 表示未匹配
-     */
     protected boolean handleExtraCommand(String command) {
+        return pressNamed(getWindow().getDecorView(), command);
+    }
+
+    protected static boolean press(View view) {
+        return view != null && view.isShown() && view.isEnabled() && view.isClickable()
+                && view.getAlpha() > 0 && view.performClick();
+    }
+
+    protected static boolean pressNamed(View view, String name) {
+        if (view == null || !view.isShown() || name.isEmpty()) return false;
+        if (view instanceof Button && name.equals(normalizeVoiceCommand(((Button)view).getText().toString()))) {
+            return press(view);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (pressNamed(group.getChildAt(i), name)) return true;
+            }
+        }
         return false;
     }
 
@@ -130,42 +219,6 @@ public class BaseVoiceActivity extends AppCompatActivity {
                 android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(intent);
         finish();
-    }
-
-    /**
-     * 暂停语音识别（用于打开相机等需要独占音频的场景，避免 native ASR SIGSEGV）
-     * 调用方应在暂停后延迟至少 1 秒再操作 CameraX，确保 ASR native 线程完全退出
-     */
-    protected void pauseVoiceRecognition() {
-        if (voiceRecognition != null) {
-            try {
-                voiceRecognition.release();
-            } catch (Exception e) {
-                android.util.Log.w(TAG, "暂停语音识别失败: " + e.getMessage());
-            }
-            voiceRecognition = null;
-            android.util.Log.i(TAG, "语音识别已暂停（相机模式）");
-        }
-    }
-
-    /**
-     * 恢复语音识别（延迟 5 秒，确保 CameraX 解绑/重绑完成且 native 线程稳定）
-     */
-    protected void resumeVoiceRecognition() {
-        if (RokidVoiceManager.isRokidAvailable()) {
-            return;
-        }
-        voiceHandler.postDelayed(() -> {
-            if (canStartVoiceRecognition() && !isFinishing() && !isDestroyed() && voiceRecognition == null) {
-                try {
-                    voiceRecognition = new VoiceRecognitionHelper(this);
-                    voiceRecognition.startListening(voiceCmdListener);
-                    android.util.Log.i(TAG, "语音识别已恢复");
-                } catch (Exception e) {
-                    android.util.Log.e(TAG, "恢复语音识别失败", e);
-                }
-            }
-        }, 5000);
     }
 
     @Override

@@ -37,7 +37,10 @@ public class VoiceRecognitionHelper implements EventListener {
     /** 预定义语音指令，用于热词上传 */
     private static final String[] COMMAND_WORDS = {
             "切换流程","列控巡检","车辆巡检","日常巡检","确认切换","开始巡检","重新同步","取消切换",
-            "正常", "异常", "下一步", "上一步", "返回",
+            "任务巡检", "远程协作", "巡检记录", "作业指导书", "退出登录",
+            "重播", "停止播报", "相机", "重拍", "取消", "识别", "关闭识别", "距离", "视野标定",
+            "开始标定", "确认保存", "刷新", "接听", "拒绝", "挂断", "静音", "取消静音", "关闭摄像头", "打开摄像头",
+            "完成备注", "取消备注", "正常", "异常", "不正常", "下一步", "上一步", "返回",
             "拍照", "确认", "提交", "首页", "指导书", "备注", "通话", "登录"
     };
 
@@ -46,6 +49,11 @@ public class VoiceRecognitionHelper implements EventListener {
     private VoiceCommandListener listener;
     private boolean isListening = false;
     private boolean commandDispatchedForUtterance;
+    private volatile boolean dictating;
+
+    public void setDictating(boolean enabled) {
+        dictating = enabled;
+    }
     private boolean isEnabled = true;
     private long suppressUntil = 0;
 
@@ -76,7 +84,7 @@ public class VoiceRecognitionHelper implements EventListener {
     private long lastRestartTime = 0;
     private static final long TOUCH_RESTART_INTERVAL_MS = 1500;
     private int consecutiveErrors = 0;
-    private static final int MAX_CONSECUTIVE_ERRORS = 10; // 连续错误超过此值则停止重试
+    private static final int MAX_CONSECUTIVE_ERRORS = 10;
 
     /**
      * 语音指令回调
@@ -147,7 +155,7 @@ public class VoiceRecognitionHelper implements EventListener {
     }
 
     /**
-     * 上传 12 条语音指令作为热词，提升短指令识别率。
+     * 上传语音指令作为热词，提升短指令识别率。
      * 百度 ASR 会将这些词作为优先匹配候选。
      */
     private void uploadHotwords() {
@@ -280,7 +288,7 @@ public class VoiceRecognitionHelper implements EventListener {
                 Log.d(TAG, "检测到语音开始");
                 // 短指令的录音上限。DNN 通常会先在说话结束后自动断句。
                 mainHandler.removeCallbacks(stopRunnable);
-                mainHandler.postDelayed(stopRunnable, COMMAND_RECORDING_LIMIT_MS);
+                mainHandler.postDelayed(stopRunnable, dictating ? 30000 : COMMAND_RECORDING_LIMIT_MS);
                 break;
 
             case SpeechConstant.CALLBACK_EVENT_ASR_END:
@@ -299,13 +307,11 @@ public class VoiceRecognitionHelper implements EventListener {
 
             case SpeechConstant.CALLBACK_EVENT_ASR_PARTIAL:
                 // 百度 ASR 的识别结果在 PARTIAL 事件中（result_type=final 是最终结果）
-                Log.d(TAG, "ASR_PARTIAL params=" + params);
                 handleAsrPartial(params);
                 break;
 
             case SpeechConstant.CALLBACK_EVENT_ASR_FINISH:
                 // 最终识别结果
-                Log.d(TAG, "ASR_FINISH params=" + params);
                 handleAsrFinish(params);
                 break;
 
@@ -363,10 +369,8 @@ public class VoiceRecognitionHelper implements EventListener {
             String bestResult = json.optString("best_result", "");
             if (bestResult.isEmpty()) {
                 // 尝试从 results_recognition 取
-                String rec = json.optString("results_recognition", "");
-                if (!rec.isEmpty()) {
-                    bestResult = rec.split(",")[0];
-                }
+                org.json.JSONArray results = json.optJSONArray("results_recognition");
+                if (results != null) bestResult = results.optString(0, "");
             }
 
             if (bestResult.isEmpty())
@@ -374,14 +378,14 @@ public class VoiceRecognitionHelper implements EventListener {
 
             if (resultType.startsWith("final")) {
                 // final_result：直接触发
-                Log.i(TAG, "识别结果(final): " + bestResult);
+                Log.i(TAG, "识别结果(final)");
                 consecutiveErrors = 0;
                 commandDispatchedForUtterance = true;
                 if (listener != null)
                     listener.onCommand(bestResult);
             } else if (resultType.startsWith("partial")) {
                 // partial_result：仅在匹配已知指令时触发，避免误触发
-                if (matchesKnownCommand(bestResult)) {
+                if (!dictating && VoiceCommands.isFastNavigation(bestResult)) {
                     Log.i(TAG, "识别结果(partial匹配): " + bestResult);
                     consecutiveErrors = 0;
                     commandDispatchedForUtterance = true;
@@ -392,27 +396,6 @@ public class VoiceRecognitionHelper implements EventListener {
         } catch (Exception e) {
             Log.w(TAG, "解析 ASR_PARTIAL 失败: " + e.getMessage() + " params=" + params);
         }
-    }
-
-    /**
-     * 检查识别结果是否匹配 可提前触发的预定义指令（包含模糊匹配）
-     */
-    private boolean matchesKnownCommand(String text) {
-        if (text == null || text.isEmpty())
-            return false;
-        // 去除标点和空格
-        String clean = text.replaceAll("[\\p{Punct}\\s，。！？、,.!?]", "").trim();
-        for (String cmd : COMMAND_WORDS) {
-            // 等待完整登录口令，避免识别未结束时误提交。
-            if (!"登录".equals(cmd) && clean.contains(cmd))
-                return true;
-        }
-        // 常见近义词/谐音匹配
-        return clean.contains("没问题") || clean.contains("故障") || clean.contains("不正常")
-                || clean.contains("下一页") || clean.contains("上一页") || clean.contains("继续")
-                || clean.contains("照相") || clean.contains("确定") || clean.contains("完成")
-                || clean.contains("主页") || clean.contains("手册") || clean.contains("指南")
-                || clean.contains("标注") || clean.contains("呼叫");
     }
 
     /**
@@ -433,8 +416,8 @@ public class VoiceRecognitionHelper implements EventListener {
         } catch (Exception e) {
             Log.w(TAG, "解析 ASR_FINISH 结果失败: " + e.getMessage() + " params=" + params);
         }
-        // 连续错误过多则停止自动重启
-        if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+        // 配置错误不能靠重试恢复；短时断网则保留低频重试，页面离开时停止。
+        if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS && params.contains("-3004")) {
             Log.e(TAG, "ASR 连续错误 " + consecutiveErrors + " 次，停止自动重启");
             stopListening();
             return;
@@ -489,7 +472,7 @@ public class VoiceRecognitionHelper implements EventListener {
         long elapsed = now - lastRestartTime;
         long interval = vadDnnAvailable ? DNN_RESTART_INTERVAL_MS : TOUCH_RESTART_INTERVAL_MS;
         if (consecutiveErrors > 0) {
-            interval = 3000;
+            interval = consecutiveErrors >= MAX_CONSECUTIVE_ERRORS ? 15000 : 3000;
         }
         long delay = Math.max(0, interval - elapsed);
 

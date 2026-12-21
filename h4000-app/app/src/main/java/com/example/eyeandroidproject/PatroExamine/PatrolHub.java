@@ -17,7 +17,8 @@ import static com.example.eyeandroidproject.PatroExamine.PatrolStore.*;
 public class PatrolHub extends BaseVoiceActivity {
     private PatrolStore store;
     private String mode,cache;
-    private LinearLayout panel;
+    private LinearLayout root, panel;
+    private RailGuide railGuide;
     private ScrollView scroll;
     private TextView heading;
     private Call<JsonObject> request;
@@ -73,10 +74,8 @@ public class PatrolHub extends BaseVoiceActivity {
     private void buildPage(){
         getWindow().setStatusBarColor(0xff0f0f0f);
         getWindow().setNavigationBarColor(0xff0f0f0f);
-        LinearLayout root=box(false);
+        root=box(false);
         root.setBackgroundResource(R.drawable.tech_bg_dark);
-        int pad=dp(wide()?52:18);
-        root.setPadding(pad,dp(wide()?28:8),pad,dp(wide()?38:12));
         header=box(true);
         icon=new ImageView(this);
         icon.setColorFilter(0xffff7919);
@@ -119,6 +118,16 @@ public class PatrolHub extends BaseVoiceActivity {
         }
     }
     private void clear(String title){
+        boolean detail = showing != null;
+        int pad = detail ? 0 : dp(wide() ? 52 : 18);
+        root.setPadding(pad, detail ? 0 : dp(wide() ? 28 : 8), pad, dp(wide() ? 38 : 12));
+        header.setVisibility(detail ? View.GONE : View.VISIBLE);
+        scroll.setVisibility(detail ? View.GONE : View.VISIBLE);
+        if (detail && railGuide == null) {
+            railGuide = new RailGuide(root);
+            root.addView(railGuide.view, root.indexOfChild(footer), new LinearLayout.LayoutParams(-1, 0, 1));
+        }
+        if (railGuide != null) railGuide.view.setVisibility(detail ? View.VISIBLE : View.GONE);
         heading.setText(title);
         icon.setImageResource(showing!=null||"manual".equals(mode)?R.drawable.ic_manual:R.drawable.ic_inspection);
         panel.removeAllViews();footer.removeAllViews();
@@ -201,7 +210,6 @@ public class PatrolHub extends BaseVoiceActivity {
         nav("返回",this::finish);
         nav("重新同步",()->{syncLabel("正在同步");refresh(true);});
         if(manual)nav("原列控指导书",()->startActivity(new Intent(this,ManualListActivity.class)));
-        else nav("原版列控巡检",()->startActivity(new Intent(this,CheckActivityBase.class)));
         if(cache!=null)highlight(actions.get(0));
     }
     static AlertDialog confirmAction(android.app.Activity host,String title,String note,String accept,Runnable run){
@@ -242,48 +250,44 @@ public class PatrolHub extends BaseVoiceActivity {
         int n=showing.getAsJsonArray("q").size();
         JsonObject item=step(showing,pos);
         clear(label(showing)+"　/　"+str(item,"g"));
-        status.setTextColor(0xffffa34d);
-        status.setText("第 "+(pos+1)+" / "+n+" 项");
-        TextView question=text(str(item,"title")+"　·　"+str(item,"q"),wide()?30:21);
-        question.setTypeface(null,android.graphics.Typeface.BOLD);
-        question.setPadding(dp(14),dp(12),dp(14),dp(26));
-        panel.addView(question,new LinearLayout.LayoutParams(-1,-2));
-        String[] names={"检查内容","AR 引导","识别判据","取证要求"};
-        for(int i=0;i<names.length;i++){
-            LinearLayout field=box(true);
-            field.setBackgroundResource(R.drawable.patrol_field);
-            field.setPadding(dp(24),dp(wide()?18:6),dp(22),dp(wide()?18:6));
-            TextView key=text(names[i],wide()?24:18);
-            key.setTypeface(null,android.graphics.Typeface.BOLD);
-            key.setTextColor(0xffff912e);
-            field.addView(key,new LinearLayout.LayoutParams(dp(wide()?170:112),-2));
-            TextView value=text(item.getAsJsonArray("guide").get(i).getAsString(),wide()?24:18);
-            value.setLineSpacing(0,1.14f);
-            field.addView(value,new LinearLayout.LayoutParams(0,-2,1));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-            lp.bottomMargin=dp(13);
-            panel.addView(field,lp);
-        }
+        railGuide.bind(str(showing, "id"), item, pos, n);
         nav("返回",this::onBackPressed);
         nav("上一步",()->{if(pos>0){pos--;guide();}});
         actions.get(1).setEnabled(pos>0);
         nav("下一步",()->{if(pos+1<n){pos++;guide();}});
         actions.get(2).setEnabled(pos+1<n);
-        scroll.post(()->scroll.scrollTo(0,0));
     }
     public void onBackPressed(){
         if(showing!=null&&"manual".equals(mode)){showing=null;menu("正在同步");refresh(true);}
         else super.onBackPressed();
     }
-    protected boolean handleExtraCommand(String cmd){
-        if(dialog!=null&&dialog.isShowing()){
-            if(cmd.equals("确认")||cmd.equals("开始巡检"))dialog.getButton(-1).performClick();
-            if(cmd.equals("取消"))dialog.dismiss();
-            return true;
+    @Override protected void handleVoiceCommand(String raw) {
+        String cmd = normalizeVoiceCommand(raw);
+        if (dialog != null && dialog.isShowing()) {
+            if ("确认".equals(cmd) || "开始巡检".equals(cmd)) press(dialog.getButton(-1));
+            if ("取消".equals(cmd) || "返回".equals(cmd)) press(dialog.getButton(-2));
+            return;
         }
-        String key=cmd.equals("车辆巡检")?"货车转向架":cmd.equals("列控巡检")?"列控集中检修":cmd;
-        if(key.isEmpty())return false;
-        for(View b:actions)if(b.isEnabled() && b.getContentDescription().toString().contains(key)){b.performClick();return true;}
+        super.handleVoiceCommand(cmd);
+    }
+
+    @Override protected boolean handleExtraCommand(String cmd) {
+        switch (cmd) {
+            case "上一个": moveFocus(-1); return true;
+            case "下一个": moveFocus(1); return true;
+            case "打开": case "确认": return press(highlighted);
+            case "车辆巡检": cmd="货车转向架"; break;
+            case "列控巡检": cmd="列控集中检修"; break;
+            case "日常巡检": cmd="列控日常巡检"; break;
+            case "上一页": cmd="上一步"; break;
+            case "下一页": cmd="下一步"; break;
+            case "刷新": cmd="重新同步"; break;
+        }
+        int index = com.example.eyeandroidproject.Utils.VoiceCommands.itemIndex(cmd);
+        for (View action : actions) {
+            if (cmd.equals(normalizeVoiceCommand(action.getContentDescription().toString()))) return press(action);
+            if (!(action instanceof Button) && index-- == 0) return press(action);
+        }
         return false;
     }
     private void moveFocus(int delta){

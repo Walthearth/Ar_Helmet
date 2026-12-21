@@ -9,7 +9,6 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -31,7 +30,26 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-public class HomeActivity extends AppCompatActivity {
+public class HomeActivity extends BaseVoiceActivity {
+
+    @Override
+    protected void handleVoiceCommand(String command) {
+        if (!hasWindowFocus() || isFinishing()) return;
+        int target;
+        switch (normalizeVoiceCommand(command)) {
+            case "任务巡检":
+            case "列控巡检": target = R.id.ctcs_inspection; break;
+            case "远程协作":
+            case "远程指导": target = R.id.ctcs_nav; break;
+            case "巡检记录": target = R.id.ctcs_records; break;
+            case "指导书":
+            case "作业指导书": target = R.id.ctcs_manual; break;
+            case "退出登录": target = R.id.logoutButton; break;
+            default: return;
+        }
+        View button = findViewById(target);
+        if (button.isEnabled()) button.performClick();
+    }
 
     // 旋钮（DPAD）导航：焦点视图列表与当前焦点索引
     private View[] focusableViews;

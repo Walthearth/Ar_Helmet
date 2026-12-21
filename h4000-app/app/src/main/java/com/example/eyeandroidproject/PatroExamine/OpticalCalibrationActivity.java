@@ -17,7 +17,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AppCompatActivity;
+import com.example.eyeandroidproject.BaseVoiceActivity;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
@@ -27,7 +27,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Manual, wearer-specific alignment. Never persists camera frames or partial measurements. */
-public final class OpticalCalibrationActivity extends AppCompatActivity {
+public final class OpticalCalibrationActivity extends BaseVoiceActivity {
     private static final String TAG="OpticalCalibration";
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -297,6 +297,20 @@ public final class OpticalCalibrationActivity extends AppCompatActivity {
                     review?(ready?"蓝圈与圆点重合后，按确认保存":"将十字重新对准圆心，偏差过大请重试"):"对准圆心后按确认";
             line(canvas,notice.isEmpty()?message:notice,942,37,ready?mint:amber);
             line(canvas,"左旋撤销上一步                                      返回取消",1022,30,blue);
+        }
+    }
+
+    @Override protected boolean useCameraVoiceService() { return true; }
+
+    @Override protected boolean handleExtraCommand(String cmd) {
+        switch (cmd) {
+            case "开始标定": case "确认开始": if (!running) confirm(); return true;
+            case "确认": case "确认标定": confirm(); return true;
+            case "确认保存": if (running && candidate != null) confirm(); return true;
+            case "上一步": case "上一个距离": move(-1); return true;
+            case "下一步": case "下一个距离": if (!running) move(1); return true;
+            case "取消": case "取消标定": onBackPressed(); return true;
+            default: return false;
         }
     }
 }
